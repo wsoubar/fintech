@@ -34,7 +34,7 @@ Uma `CHECK` simples não garante balanceamento entre várias linhas. A implement
 | Fase | Situação | Evidência |
 | --- | --- | --- |
 | 0 — Contratos e modelo | Concluída em 11/11/2026 | [Domínio e contratos](fase-0-dominio-contratos.md); revisão de seções, rotas e sinais contábeis. |
-| 1 — Fundação, identidade e conta | Próxima | Implementação e testes ainda não iniciados. |
+| 1 — Fundação, identidade e conta | Em andamento | Projeto Spring Boot, migration inicial, Compose, CI e teste de integração adicionados no commit 591b7b5. Cadastro, autenticação, autorização e execução da CI ainda pendentes. |
 | 2–7 | Pendentes | Avançar conforme os critérios abaixo. |
 
 Atualizar esta tabela ao concluir cada fase, com referência ao código, testes e validações executados. A fase 0 é uma definição de domínio; seus invariantes serão comprovados automaticamente nas fases de implementação.
