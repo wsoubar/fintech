@@ -172,6 +172,10 @@ class IdentityIntegrationTest {
             Integer.class,UUID.fromString(account))).isEqualTo(2);
         assertThatThrownBy(() -> jdbc.update("update ledger_postings set amount=1 where operation_id=?",
             UUID.fromString(id))).isInstanceOf(Exception.class);
+        assertThatThrownBy(() -> jdbc.update("delete from financial_idempotency where request_key=?",key))
+            .isInstanceOf(Exception.class);
+        assertThatThrownBy(() -> jdbc.update("update financial_idempotency set payload_hash=repeat('0',64) where request_key=?",key))
+            .isInstanceOf(Exception.class);
         assertThatThrownBy(() -> jdbc.update(
             "insert into ledger_operations(id,kind,account_id,actor_id,amount,reason) values (?,'DEPOSIT',?,?,100,'invalid')",
             UUID.randomUUID(),UUID.fromString(account),
