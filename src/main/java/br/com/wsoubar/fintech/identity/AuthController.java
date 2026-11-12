@@ -23,7 +23,7 @@ public class AuthController {
 
     @PostMapping("/login")
     public AuthService.Tokens login(@Valid @RequestBody Login request) {
-        return service.login(request.login(), request.password());
+        return service.login(request.login(), request.password(), request.factor());
     }
 
     @PostMapping("/refresh")
@@ -40,7 +40,8 @@ public class AuthController {
     }
 
     public record Register(@NotBlank @Email String login, @NotBlank @Size(min=12,max=128) String password) {}
-    public record Login(@NotBlank String login, @NotBlank String password) {}
+    public record Login(@NotBlank @Size(max=160) String login, @NotBlank @Size(max=128) String password,
+                        @Size(max=22) String factor) {}
     public record Refresh(@NotBlank String refreshToken) {}
     public record Registered(UUID id) {}
 }

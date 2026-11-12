@@ -16,10 +16,12 @@ services:
       - pgdata:/var/lib/postgresql/data
   app:
     build: .
+    image: ${FINTECH_IMAGE:-fintech-local:dev}
     environment:
       DB_URL: jdbc:postgresql://db:5432/fintech
       DB_USER: fintech
       DB_PASSWORD: ${DB_PASSWORD:-fintech_local}
+      APP_MFA_SECRET_BASE64: ${APP_MFA_SECRET_BASE64:?Configure APP_MFA_SECRET_BASE64}
       APP_JWT_SECRET_BASE64: ${APP_JWT_SECRET_BASE64:?Configure APP_JWT_SECRET_BASE64}
     ports:
       - "127.0.0.1:8080:8080"

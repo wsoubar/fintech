@@ -224,4 +224,53 @@ class IdentityIntegrationTest {
             assertThat(json.readTree(request("GET","/api/v1/accounts/me/balance",null,c).body()).get("amount").asText()).isEqualTo("25.00");
         } finally { pool.shutdownNow(); }
     }
+
+    @Test
+    void managerDecidesLimitsAndAuditorCanOnlyRead() throws Exception {
+        String owner=UUID.randomUUID()+"@example.test", other=UUID.randomUUID()+"@example.test";
+        String manager=UUID.randomUUID()+"@example.test", auditor=UUID.randomUUID()+"@example.test";
+        for(String login:new String[]{owner,other,manager,auditor})
+            assertThat(request("POST","/api/v1/auth/register",
+                json.writeValueAsString(Map.of("login",login,"password","safe-password-123")),null).status()).isEqualTo(201);
+        jdbc.update("update app_users set role='GERENTE' where login=?",manager);
+        jdbc.update("update app_users set role='AUDITOR' where login=?",auditor);
+        String client=loginToken(owner), stranger=loginToken(other), admin=loginToken(manager), read=loginToken(auditor);
+        assertThat(request("POST","/api/v1/accounts","{}",client).status()).isEqualTo(201);
+        String path="/api/v1/accounts/me/limit-requests";
+        String increase=json.writeValueAsString(Map.of("perOperation","2000","daily","6000"));
+        var created=request("POST",path,increase,client);
+        assertThat(created.status()).as(created.body()).isEqualTo(201);
+        String id=json.readTree(created.body()).path("id").asText();
+        assertThat(request("POST",path,increase,client).status()).isEqualTo(409);
+        assertThat(json.readTree(request("GET",path,null,stranger).body()).size()).isZero();
+        assertThat(request("GET","/api/v1/admin/limit-requests",null,client).status()).isEqualTo(403);
+        assertThat(request("GET","/api/v1/admin/limit-requests",null,read).status()).isEqualTo(200);
+        String decision="/api/v1/admin/limit-requests/"+id+"/decision";
+        assertThat(request("POST",decision,"{\"approve\":true,\"reason\":\"Aprovado\"}",read).status()).isEqualTo(403);
+        assertThat(request("POST",decision,"{\"approve\":true,\"reason\":\"Aprovado\"}",admin).status()).isEqualTo(200);
+        assertThat(request("POST",decision,"{\"approve\":true,\"reason\":\"Aprovado\"}",admin).status()).isEqualTo(409);
+        UUID account=UUID.fromString(json.readTree(created.body()).path("accountId").asText());
+        assertThat(jdbc.queryForObject("select transfer_limit_per_operation from customer_accounts where id=?",
+            java.math.BigDecimal.class,account)).isEqualByComparingTo("2000");
+        var next=request("POST",path,json.writeValueAsString(Map.of("perOperation","3000","daily","7000")),client);
+        assertThat(next.status()).isEqualTo(201);
+        String nextId=json.readTree(next.body()).path("id").asText();
+        assertThat(request("POST","/api/v1/admin/limit-requests/"+nextId+"/decision",
+            "{\"approve\":false,\"reason\":\"Rejeitado\"}",admin).status()).isEqualTo(200);
+        assertThat(jdbc.queryForObject("select transfer_limit_daily from customer_accounts where id=?",
+            java.math.BigDecimal.class,account)).isEqualByComparingTo("6000");
+    }
+
+    @Test
+    void loginThrottlePersistsFailuresAndExpires() throws Exception {
+        String login=UUID.randomUUID()+"@example.test";
+        String valid=json.writeValueAsString(Map.of("login",login,"password","safe-password-123"));
+        assertThat(request("POST","/api/v1/auth/register",valid,null).status()).isEqualTo(201);
+        String wrong=json.writeValueAsString(Map.of("login",login,"password","incorrect-password"));
+        for(int count=0;count<5;count++)
+            assertThat(request("POST","/api/v1/auth/login",wrong,null).status()).isEqualTo(401);
+        assertThat(request("POST","/api/v1/auth/login",valid,null).status()).isEqualTo(429);
+        jdbc.update("update app_users set login_window=clock_timestamp()-interval '16 minutes' where login=?",login);
+        assertThat(request("POST","/api/v1/auth/login",valid,null).status()).isEqualTo(200);
+    }
 }

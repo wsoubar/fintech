@@ -26,10 +26,11 @@ public class AuthService {
     private final JdbcTemplate jdbc;
     private final PasswordEncoder passwords;
     private final JwtEncoder encoder;
+    private final MfaService mfa;
     private final SecureRandom random = new SecureRandom();
 
-    public AuthService(JdbcTemplate jdbc, PasswordEncoder passwords, JwtEncoder encoder) {
-        this.jdbc = jdbc; this.passwords = passwords; this.encoder = encoder;
+    public AuthService(JdbcTemplate jdbc, PasswordEncoder passwords, JwtEncoder encoder, MfaService mfa) {
+        this.jdbc = jdbc; this.passwords = passwords; this.encoder = encoder; this.mfa = mfa;
     }
 
     @Transactional
@@ -44,21 +45,30 @@ public class AuthService {
         return id;
     }
 
-    @Transactional
-    public Tokens login(String login, String password) {
-        var users = jdbc.query("select id,password_hash,role from app_users where login=? and status='ACTIVE'",
+    @Transactional(noRollbackFor=ResponseStatusException.class)
+    public Tokens login(String login, String password, String factor) {
+        var users = jdbc.query("select id,password_hash,role from app_users where login=? and status='ACTIVE' for update",
             (rs, n) -> new User(UUID.fromString(rs.getString(1)), rs.getString(2), rs.getString(3)),
             login.toLowerCase(java.util.Locale.ROOT));
         // Verificar um hash mesmo para usuário ausente reduz a diferença de tempo.
         String hash = users.isEmpty() ? "$2a$10$7EqJtq98hPqEX7fNZaFWoOHiEwh00BRWCZpsFrP5As5CcJtX2k7ma" : users.getFirst().hash();
-        if (!passwords.matches(password, hash) || users.isEmpty())
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Credenciais inválidas");
-        return issue(users.getFirst(), UUID.randomUUID());
+        User user=users.isEmpty() ? null : users.getFirst();
+        if(user!=null) mfa.checkThrottle(user.id());
+        if(!passwords.matches(password,hash) || user==null || !mfa.verify(user.id(),factor)) {
+            if(user!=null) mfa.failedAttempt(user.id());
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Credenciais inválidas");
+        }
+        mfa.resetAttempts(user.id());
+        return issue(user,UUID.randomUUID());
     }
 
     @Transactional
     public Tokens refresh(String raw) {
         String digest = hash(raw);
+        var owners=jdbc.query("select user_id from refresh_tokens where token_hash=?",
+            (rs,n) -> rs.getObject(1,UUID.class),digest);
+        if(owners.isEmpty()) return null;
+        lockUser(owners.getFirst());
         var rows = jdbc.query("select id,user_id,family_id,expires_at,consumed_at,revoked_at from refresh_tokens where token_hash=? for update",
             (rs, n) -> new Session(UUID.fromString(rs.getString(1)), UUID.fromString(rs.getString(2)),
                 UUID.fromString(rs.getString(3)), rs.getTimestamp(4).toInstant(),
@@ -80,9 +90,14 @@ public class AuthService {
 
     @Transactional
     public void logout(UUID user, String raw) {
+        lockUser(user);
         jdbc.update("update refresh_tokens set revoked_at=now() where family_id in "
             + "(select family_id from refresh_tokens where token_hash=? and user_id=?) and revoked_at is null",
             hash(raw), user);
+    }
+
+    private void lockUser(UUID id) {
+        jdbc.queryForObject("select id from app_users where id=? for update",UUID.class,id);
     }
 
     private Tokens issue(User user, UUID family) {
