@@ -10,12 +10,14 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Component
 public class FinancialIdempotency {
+    private final io.micrometer.core.instrument.MeterRegistry metrics;
     private final JdbcTemplate jdbc;
-    public FinancialIdempotency(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    public FinancialIdempotency(JdbcTemplate jdbc, io.micrometer.core.instrument.MeterRegistry metrics) { this.jdbc = jdbc; this.metrics=metrics; }
 
     // Retorna null apenas quando esta transação adquiriu a chave.
     @Transactional(propagation = Propagation.MANDATORY)
     public UUID reserveOrReplay(UUID actor, String kind, UUID key, String digest) {
+        br.com.wsoubar.fintech.operations.AuditContext.database(jdbc,actor);
         if (key == null)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Idempotency-Key obrigatória");
         int inserted = jdbc.update("""
@@ -32,6 +34,7 @@ public class FinancialIdempotency {
         Replay row = rows.getFirst();
         if (!row.digest().equals(digest))
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Chave usada com dados diferentes");
+        metrics.counter("fintech.idempotency.replays","kind",kind).increment();
         return row.operationId();
     }
 

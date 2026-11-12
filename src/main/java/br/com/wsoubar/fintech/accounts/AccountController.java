@@ -21,6 +21,7 @@ public class AccountController {
     @Transactional
     public Account open(@AuthenticationPrincipal Jwt jwt) {
         UUID user = UUID.fromString(jwt.getSubject());
+        br.com.wsoubar.fintech.operations.AuditContext.database(jdbc,user);
         UUID ledger = UUID.randomUUID(), account = UUID.randomUUID();
         jdbc.update("insert into ledger_accounts(id,kind) values (?,?)", ledger, "CUSTOMER_LIABILITY");
         try {

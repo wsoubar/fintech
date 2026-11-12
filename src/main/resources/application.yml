@@ -1,10 +1,22 @@
 spring:
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      connect-timeout: 1s
+      timeout: 1s
+  task:
+    scheduling:
+      pool:
+        size: 3
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/fintech}
     username: ${DB_USER:fintech}
     password: ${DB_PASSWORD:fintech_local}
   flyway:
     enabled: true
+    user: ${DB_MIGRATION_USER:${DB_USER:fintech}}
+    password: ${DB_MIGRATION_PASSWORD:${DB_PASSWORD:fintech_local}}
   mvc:
     problemdetails:
       enabled: true
@@ -12,14 +24,22 @@ spring:
     init:
       mode: never
 management:
+  server:
+    port: ${MANAGEMENT_PORT:8081}
+  metrics:
+    distribution:
+      percentiles-histogram:
+        fintech.transfers: true
+        fintech.transfers.account.lock: true
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,prometheus
   endpoint:
     health:
       probes:
         enabled: true
+        add-additional-paths: true
       group:
         readiness:
           include: readinessState,db

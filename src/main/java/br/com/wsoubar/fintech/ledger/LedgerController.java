@@ -42,7 +42,15 @@ public class LedgerController {
         UUID account = myAccount(UUID.fromString(jwt.getSubject()));
         UUID ledgerAccount = jdbc.queryForObject("select ledger_account_id from customer_accounts where id=?",
             (rs,n) -> (UUID)rs.getObject(1),account);
-        return new Balance(account, ledger.balance(ledgerAccount).toPlainString());
+        return jdbc.queryForObject("""
+            select book,held,book-held as available from (
+              select (select coalesce(sum(case when side='CREDIT' then amount else -amount end),0)
+                      from ledger_postings where ledger_account_id=?) as book,
+                     (select coalesce(sum(amount),0) from fraud_cases
+                      where source_account_id=? and status='PENDING') as held
+            ) snapshot
+            """,(rs,n)->new Balance(account,rs.getBigDecimal("book").setScale(2).toPlainString(),
+                rs.getBigDecimal("held").setScale(2).toPlainString(),rs.getBigDecimal("available").setScale(2).toPlainString()),ledgerAccount,account);
     }
 
     @GetMapping("/accounts/me/statement")
@@ -86,6 +94,6 @@ public class LedgerController {
 
     public record Deposit(@NotNull UUID accountId,@NotBlank String amount,@NotBlank String reason) {}
     public record Reversal(@NotBlank String reason) {}
-    public record Balance(UUID accountId,String amount) {}
+    public record Balance(UUID accountId,String amount,String reserved,String available) {}
     public record Entry(UUID operationId,String kind,String side,String amount,Instant createdAt) {}
 }

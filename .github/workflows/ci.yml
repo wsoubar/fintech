@@ -9,6 +9,8 @@ jobs:
       contents: read
       packages: write
     env:
+      COMPOSE_PROJECT_NAME: fintech
+      APP_DB_PASSWORD: ci_fixture_runtime_password
       APP_MFA_SECRET_BASE64: YWJjZGVmMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODk=
     steps:
       - uses: actions/checkout@v4
@@ -25,17 +27,28 @@ jobs:
         run: |
           docker compose up -d --build
           for i in $(seq 1 30); do
-            if curl --fail --silent http://127.0.0.1:8080/actuator/health/readiness | grep -q '"status":"UP"'; then
+            if curl --fail --silent http://127.0.0.1:8080/readyz | grep -q '"status":"UP"'; then
               exit 0
             fi
             sleep 2
           done
           docker compose logs app db
           exit 1
-      - name: Restore backup and reconcile ledger
+      - name: Verify fraud and recovery with real Kafka
         env:
           APP_JWT_SECRET_BASE64: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
-        run: bash scripts/verify-restore.sh
+          SMOKE_COMPOSE_PROJECT: fintech
+          COMPOSE_PROJECT_NAME: fintech
+          FINTECH_RECOVERY_TEST: '1'
+        run: |
+          python3 scripts/verify-fraud.py
+          python3 scripts/verify-recovery.py
+      - name: Validate monitoring rules
+        env:
+          APP_JWT_SECRET_BASE64: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+        run: |
+          docker compose --profile observability run --rm --entrypoint promtool prometheus check rules /etc/prometheus/alerts.yml
+          docker compose --profile observability run --rm --entrypoint promtool prometheus test rules /etc/prometheus/alerts.test.yml
       - name: Publish verified image to GHCR
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:

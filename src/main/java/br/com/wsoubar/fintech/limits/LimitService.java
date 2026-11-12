@@ -25,6 +25,7 @@ public class LimitService {
 
     @Transactional
     public Request create(UUID user, Money perOperation, Money daily) {
+        br.com.wsoubar.fintech.operations.AuditContext.database(jdbc,user);
         var accounts = jdbc.query("""
             select id,transfer_limit_per_operation,transfer_limit_daily from customer_accounts
             where owner_id=? and status='ACTIVE' for update
@@ -48,6 +49,7 @@ public class LimitService {
 
     @Transactional
     public Request decide(UUID id, UUID manager, boolean approve, String reason) {
+        br.com.wsoubar.fintech.operations.AuditContext.database(jdbc,manager);
         Request request = get(id);
         var accounts = jdbc.query("""
             select id,transfer_limit_per_operation,transfer_limit_daily from customer_accounts

@@ -1,0 +1,64 @@
+groups:
+  - name: fintech
+    rules:
+      - alert: FintechAccountingDivergence
+        expr: fintech_reconciliation_issues > 0
+        labels: {severity: critical}
+        annotations: {summary: 'Divergência de reconciliação; investigar, sem corrigir silenciosamente.'}
+      - alert: FintechReconciliationStale
+        expr: time() - fintech_reconciliation_last_success_timestamp > 60 or absent(fintech_reconciliation_last_success_timestamp)
+        for: 30s
+        labels: {severity: critical}
+        annotations: {summary: 'Reconciliação sem atualização há mais de 60 segundos.'}
+      - alert: FintechUnavailable
+        expr: up{job="fintech"} == 0
+        for: 30s
+        labels: {severity: critical}
+        annotations: {summary: 'Aplicação indisponível para coleta.'}
+      - alert: FintechTransferFailures
+        expr: sum(rate(fintech_transfers_seconds_count{result="FAILED"}[5m])) > 0.01
+        for: 1m
+        labels: {severity: warning}
+        annotations: {summary: 'Falhas em transferências; consultar a correlação na auditoria.'}
+      - alert: FintechTransferLatency
+        expr: histogram_quantile(0.95, sum by (le) (rate(fintech_transfers_seconds_bucket[5m]))) > 2
+        for: 1m
+        labels: {severity: warning}
+        annotations: {summary: 'Latência p95 de transferência acima de dois segundos.'}
+      - alert: FintechLockWait
+        expr: fintech_database_lock_oldest_seconds > 2 or histogram_quantile(0.95, sum by (le) (rate(fintech_transfers_account_lock_seconds_bucket[5m]))) > 1
+        for: 15s
+        labels: {severity: warning}
+        annotations: {summary: 'Espera por locks de contas ou banco acima do limiar.'}
+      - alert: FintechDeadlocks
+        expr: increase(fintech_database_deadlocks[5m]) > 0
+        labels: {severity: warning}
+        annotations: {summary: 'PostgreSQL detectou deadlock; verificar retries e contenção.'}
+      - alert: FintechIdempotencyReplays
+        expr: sum(rate(fintech_idempotency_replays_total[5m])) > 1
+        for: 1m
+        labels: {severity: warning}
+        annotations: {summary: 'Replays acima de um por segundo; investigar clientes e rede.'}
+      - alert: FintechScheduleLate
+        expr: fintech_schedules_overdue_seconds > 60
+        for: 15s
+        labels: {severity: warning}
+        annotations: {summary: 'Agendamento atrasado há mais de 60 segundos.'}
+      - alert: FintechExpiredReserve
+        expr: fintech_reserves_expired > 0
+        for: 30s
+        labels: {severity: warning}
+        annotations: {summary: 'Reserva vencida ainda pendente; verificar o job de expiração.'}
+      - alert: FintechOutboxOld
+        expr: fintech_outbox_oldest_seconds > 60
+        for: 15s
+        labels: {severity: warning}
+        annotations: {summary: 'Evento na outbox aguarda publicação há mais de 60 segundos.'}
+      - alert: FintechEventFailures
+        expr: increase(fintech_events_failures[5m]) > 0
+        labels: {severity: warning}
+        annotations: {summary: 'Eventos inválidos persistidos na quarentena.'}
+      - alert: FintechAuditFailure
+        expr: increase(fintech_audit_write_failures_total[5m]) > 0
+        labels: {severity: critical}
+        annotations: {summary: 'Falha na persistência da auditoria HTTP.'}
