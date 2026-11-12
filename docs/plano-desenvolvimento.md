@@ -35,8 +35,9 @@ Uma `CHECK` simples não garante balanceamento entre várias linhas. A implement
 | --- | --- | --- |
 | 0 — Contratos e modelo | Concluída em 11/11/2026 | [Domínio e contratos](fase-0-dominio-contratos.md); revisão de seções, rotas e sinais contábeis. |
 | 1 — Fundação, identidade e conta | Concluída em 12/11/2026 | Cadastro, BCrypt, JWT de 10 min, refresh rotativo com hash e revogação da família, logout, abertura/consulta de conta, permissões CLIENTE/GERENTE/AUDITOR e erros HTTP. [CI 43147141794](https://github.com/wsoubar/fintech/actions/runs/43147141794): três testes de integração com PostgreSQL real, jornada HTTP de dois clientes, matriz de permissões, Flyway e smoke test da API via Compose. |
-| 2 — Ledger, depósito e extrato | Próxima | Implementação ainda não iniciada. |
-| 3–7 | Pendentes | Avançar conforme os critérios abaixo. |
+| 2 — Ledger, depósito e extrato | Concluída em 12/11/2026 | Migrations V3–V4 com operações, lançamentos imutáveis, balanceamento e contrapartida validados no commit; depósito e estorno idempotentes, saldo derivado, extrato e comprovante. [CI 43148427185](https://github.com/wsoubar/fintech/actions/runs/43148427185): PostgreSQL real, retries e concorrência da mesma chave, rollback de lançamentos incorretos, Compose. |
+| 3 — Chave Pix interna, transferência e concorrência | Próxima | Implementação ainda não iniciada. |
+| 4–7 | Pendentes | Avançar conforme os critérios abaixo. |
 
 Atualizar esta tabela ao concluir cada fase, com referência ao código, testes e validações executados. A fase 0 é uma definição de domínio; seus invariantes serão comprovados automaticamente nas fases de implementação.
 
