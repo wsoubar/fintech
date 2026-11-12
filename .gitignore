@@ -5,3 +5,5 @@ target/
 
 __pycache__/
 *.pyc
+
+/totp-fintech.txt
