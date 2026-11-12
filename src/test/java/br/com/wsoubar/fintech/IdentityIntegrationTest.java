@@ -66,15 +66,15 @@ class IdentityIntegrationTest {
             json.writeValueAsString(Map.of("login", login, "password", "safe-password-123")), null);
         assertThat(loginResponse.status()).isEqualTo(200);
         var tokens = json.readTree(loginResponse.body());
-        String access = tokens.get("accessToken").asText();
-        String refresh = tokens.get("refreshToken").asText();
+        String access = tokens.get("accessToken").asString();
+        String refresh = tokens.get("refreshToken").asString();
         assertThat(request("POST", "/api/v1/accounts", "{}", access).status()).isEqualTo(201);
         assertThat(request("GET", "/api/v1/accounts/me", null, access).status()).isEqualTo(200);
         assertThat(request("POST", "/api/v1/accounts", "{}", access).status()).isEqualTo(409);
         var rotated = request("POST", "/api/v1/auth/refresh",
             json.writeValueAsString(Map.of("refreshToken", refresh)), null);
         assertThat(rotated.status()).isEqualTo(200);
-        String next = json.readTree(rotated.body()).get("refreshToken").asText();
+        String next = json.readTree(rotated.body()).get("refreshToken").asString();
         assertThat(request("POST", "/api/v1/auth/refresh",
             json.writeValueAsString(Map.of("refreshToken", refresh)), null).status()).isEqualTo(401);
         assertThat(request("POST", "/api/v1/auth/refresh",
@@ -84,13 +84,13 @@ class IdentityIntegrationTest {
             json.writeValueAsString(Map.of("login", other, "password", "another-password-123")), null).status()).isEqualTo(201);
         var otherLogin = request("POST", "/api/v1/auth/login",
             json.writeValueAsString(Map.of("login", other, "password", "another-password-123")), null);
-        String otherAccess = json.readTree(otherLogin.body()).get("accessToken").asText();
+        String otherAccess = json.readTree(otherLogin.body()).get("accessToken").asString();
         assertThat(request("GET", "/api/v1/accounts/me", null, otherAccess).status()).isEqualTo(404);
         var otherAccount = request("POST", "/api/v1/accounts", "{}", otherAccess);
         assertThat(otherAccount.status()).isEqualTo(201);
-        assertThat(json.readTree(otherAccount.body()).get("id").asText())
-            .isNotEqualTo(json.readTree(request("GET", "/api/v1/accounts/me", null, access).body()).get("id").asText());
-        String otherRefresh = json.readTree(otherLogin.body()).get("refreshToken").asText();
+        assertThat(json.readTree(otherAccount.body()).get("id").asString())
+            .isNotEqualTo(json.readTree(request("GET", "/api/v1/accounts/me", null, access).body()).get("id").asString());
+        String otherRefresh = json.readTree(otherLogin.body()).get("refreshToken").asString();
         assertThat(request("POST", "/api/v1/auth/logout",
             json.writeValueAsString(Map.of("refreshToken", otherRefresh)), otherAccess).status()).isEqualTo(204);
         assertThat(request("POST", "/api/v1/auth/refresh",
@@ -116,7 +116,7 @@ class IdentityIntegrationTest {
         String auditorToken = loginToken(auditor);
         var created = request("POST", "/api/v1/accounts", "{}", clientToken);
         assertThat(created.status()).isEqualTo(201);
-        String id = json.readTree(created.body()).get("id").asText();
+        String id = json.readTree(created.body()).get("id").asString();
         assertThat(request("GET", "/api/v1/accounts/" + id, null, clientToken).status()).isEqualTo(200);
         assertThat(request("GET", "/api/v1/accounts/" + id, null, otherToken).status()).isEqualTo(404);
         assertThat(request("GET", "/api/v1/accounts/" + id, null, managerToken).status()).isEqualTo(200);
@@ -134,7 +134,7 @@ class IdentityIntegrationTest {
         var response = request("POST", "/api/v1/auth/login",
             json.writeValueAsString(Map.of("login", login, "password", "safe-password-123")), null);
         assertThat(response.status()).isEqualTo(200);
-        return json.readTree(response.body()).get("accessToken").asText();
+        return json.readTree(response.body()).get("accessToken").asString();
     }
 
     @Test
@@ -145,17 +145,17 @@ class IdentityIntegrationTest {
                 json.writeValueAsString(Map.of("login",login,"password","safe-password-123")),null).status()).isEqualTo(201);
         jdbc.update("update app_users set role='GERENTE' where login=?",manager);
         String c = loginToken(client), m = loginToken(manager);
-        String account = json.readTree(request("POST","/api/v1/accounts","{}",c).body()).get("id").asText();
+        String account = json.readTree(request("POST","/api/v1/accounts","{}",c).body()).get("id").asString();
         String payload = json.writeValueAsString(Map.of("accountId",account,"amount","100.00","reason","Teste"));
         UUID key = UUID.randomUUID();
         assertThat(request("POST","/api/v1/admin/simulated-deposits",payload,c,key).status()).isEqualTo(403);
         var deposit = request("POST","/api/v1/admin/simulated-deposits",payload,m,key);
         assertThat(deposit.status()).isEqualTo(201);
-        String id = json.readTree(deposit.body()).get("id").asText();
-        assertThat(json.readTree(request("POST","/api/v1/admin/simulated-deposits",payload,m,key).body()).get("id").asText()).isEqualTo(id);
+        String id = json.readTree(deposit.body()).get("id").asString();
+        assertThat(json.readTree(request("POST","/api/v1/admin/simulated-deposits",payload,m,key).body()).get("id").asString()).isEqualTo(id);
         assertThat(request("POST","/api/v1/admin/simulated-deposits",
             json.writeValueAsString(Map.of("accountId",account,"amount","200.00","reason","Teste")),m,key).status()).isEqualTo(409);
-        assertThat(json.readTree(request("GET","/api/v1/accounts/me/balance",null,c).body()).get("amount").asText()).isEqualTo("100.00");
+        assertThat(json.readTree(request("GET","/api/v1/accounts/me/balance",null,c).body()).get("amount").asString()).isEqualTo("100.00");
         assertThat(json.readTree(request("GET","/api/v1/accounts/me/statement",null,c).body()).size()).isEqualTo(1);
         assertThat(request("POST","/api/v1/admin/simulated-deposits",
             json.writeValueAsString(Map.of("accountId",account,"amount","0.001","reason","Teste")),m,UUID.randomUUID()).status()).isEqualTo(400);
@@ -163,10 +163,10 @@ class IdentityIntegrationTest {
         UUID reverseKey = UUID.randomUUID();
         var reversal = request("POST","/api/v1/admin/deposits/"+id+"/reversal",reversePayload,m,reverseKey);
         assertThat(reversal.status()).isEqualTo(201);
-        assertThat(json.readTree(request("POST","/api/v1/admin/deposits/"+id+"/reversal",reversePayload,m,reverseKey).body()).get("id").asText())
-            .isEqualTo(json.readTree(reversal.body()).get("id").asText());
+        assertThat(json.readTree(request("POST","/api/v1/admin/deposits/"+id+"/reversal",reversePayload,m,reverseKey).body()).get("id").asString())
+            .isEqualTo(json.readTree(reversal.body()).get("id").asString());
         assertThat(request("POST","/api/v1/admin/deposits/"+id+"/reversal",reversePayload,m,UUID.randomUUID()).status()).isEqualTo(409);
-        assertThat(json.readTree(request("GET","/api/v1/accounts/me/balance",null,c).body()).get("amount").asText()).isEqualTo("0.00");
+        assertThat(json.readTree(request("GET","/api/v1/accounts/me/balance",null,c).body()).get("amount").asString()).isEqualTo("0.00");
         assertThat(json.readTree(request("GET","/api/v1/accounts/me/statement",null,c).body()).size()).isEqualTo(2);
         assertThat(jdbc.queryForObject("select count(*) from ledger_operations where account_id=?",
             Integer.class,UUID.fromString(account))).isEqualTo(2);
@@ -206,7 +206,7 @@ class IdentityIntegrationTest {
                 json.writeValueAsString(Map.of("login",login,"password","safe-password-123")),null);
         jdbc.update("update app_users set role='GERENTE' where login=?",manager);
         String c=loginToken(client), m=loginToken(manager);
-        String account=json.readTree(request("POST","/api/v1/accounts","{}",c).body()).get("id").asText();
+        String account=json.readTree(request("POST","/api/v1/accounts","{}",c).body()).get("id").asString();
         String payload=json.writeValueAsString(Map.of("accountId",account,"amount","25.00","reason","Concorrente"));
         UUID key=UUID.randomUUID();
         ExecutorService pool=Executors.newFixedThreadPool(2);
@@ -220,8 +220,8 @@ class IdentityIntegrationTest {
             Result a=first.get(10,TimeUnit.SECONDS), b=second.get(10,TimeUnit.SECONDS);
             assertThat(a.status()).isEqualTo(201);
             assertThat(b.status()).isEqualTo(201);
-            assertThat(json.readTree(a.body()).get("id").asText()).isEqualTo(json.readTree(b.body()).get("id").asText());
-            assertThat(json.readTree(request("GET","/api/v1/accounts/me/balance",null,c).body()).get("amount").asText()).isEqualTo("25.00");
+            assertThat(json.readTree(a.body()).get("id").asString()).isEqualTo(json.readTree(b.body()).get("id").asString());
+            assertThat(json.readTree(request("GET","/api/v1/accounts/me/balance",null,c).body()).get("amount").asString()).isEqualTo("25.00");
         } finally { pool.shutdownNow(); }
     }
 
@@ -240,7 +240,7 @@ class IdentityIntegrationTest {
         String increase=json.writeValueAsString(Map.of("perOperation","2000","daily","6000"));
         var created=request("POST",path,increase,client);
         assertThat(created.status()).as(created.body()).isEqualTo(201);
-        String id=json.readTree(created.body()).path("id").asText();
+        String id=json.readTree(created.body()).path("id").asString();
         assertThat(request("POST",path,increase,client).status()).isEqualTo(409);
         assertThat(json.readTree(request("GET",path,null,stranger).body()).size()).isZero();
         assertThat(request("GET","/api/v1/admin/limit-requests",null,client).status()).isEqualTo(403);
@@ -249,12 +249,12 @@ class IdentityIntegrationTest {
         assertThat(request("POST",decision,"{\"approve\":true,\"reason\":\"Aprovado\"}",read).status()).isEqualTo(403);
         assertThat(request("POST",decision,"{\"approve\":true,\"reason\":\"Aprovado\"}",admin).status()).isEqualTo(200);
         assertThat(request("POST",decision,"{\"approve\":true,\"reason\":\"Aprovado\"}",admin).status()).isEqualTo(409);
-        UUID account=UUID.fromString(json.readTree(created.body()).path("accountId").asText());
+        UUID account=UUID.fromString(json.readTree(created.body()).path("accountId").asString());
         assertThat(jdbc.queryForObject("select transfer_limit_per_operation from customer_accounts where id=?",
             java.math.BigDecimal.class,account)).isEqualByComparingTo("2000");
         var next=request("POST",path,json.writeValueAsString(Map.of("perOperation","3000","daily","7000")),client);
         assertThat(next.status()).isEqualTo(201);
-        String nextId=json.readTree(next.body()).path("id").asText();
+        String nextId=json.readTree(next.body()).path("id").asString();
         assertThat(request("POST","/api/v1/admin/limit-requests/"+nextId+"/decision",
             "{\"approve\":false,\"reason\":\"Rejeitado\"}",admin).status()).isEqualTo(200);
         assertThat(jdbc.queryForObject("select transfer_limit_daily from customer_accounts where id=?",

@@ -83,10 +83,10 @@ public class EventDelivery implements AutoCloseable {
             throw new IllegalArgumentException("JSON inválido",ex);
         }
         if(event==null) throw new IllegalArgumentException("Evento vazio");
-        if(!"TransferCompleted".equals(event.path("type").asText()) || event.path("version").asInt()!=1)
+        if(!"TransferCompleted".equals(event.path("type").asString()) || event.path("version").asInt()!=1)
             throw new IllegalArgumentException("Tipo ou versão de evento inválido");
-        UUID id=UUID.fromString(event.path("eventId").asText());
-        UUID operation=UUID.fromString(event.path("operationId").asText());
+        UUID id=UUID.fromString(event.path("eventId").asString());
+        UUID operation=UUID.fromString(event.path("operationId").asString());
         jdbc.update("insert into consumed_events(event_id,operation_id,payload) values (?,?,?) on conflict do nothing",
             id,operation,payload);
     }
@@ -115,6 +115,6 @@ public class EventDelivery implements AutoCloseable {
     }
     @Override public synchronized void close() {
         if(producer!=null) producer.close(Duration.ofSeconds(2));
-        if(consumer!=null) consumer.close(Duration.ofSeconds(2));
+        if(consumer!=null) consumer.close(org.apache.kafka.clients.consumer.CloseOptions.timeout(Duration.ofSeconds(2)));
     }
 }

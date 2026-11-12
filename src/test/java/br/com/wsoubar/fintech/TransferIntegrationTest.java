@@ -40,8 +40,8 @@ class TransferIntegrationTest {
     static final org.testcontainers.kafka.KafkaContainer kafka =
         new org.testcontainers.kafka.KafkaContainer("apache/kafka:4.1.1");
     static final org.testcontainers.containers.GenericContainer<?> redis =
-        new org.testcontainers.containers.GenericContainer<>("redis:7.4-alpine").withExposedPorts(6379);
-    static { postgres.start(); kafka.start(); redis.start(); }
+        new org.testcontainers.containers.GenericContainer<>("redis:7.4-alpine");
+    static { redis.withExposedPorts(6379); postgres.start(); kafka.start(); redis.start(); }
     @DynamicPropertySource
     static void database(DynamicPropertyRegistry registry) {
         registry.add("spring.data.redis.host",redis::getHost);
@@ -87,7 +87,7 @@ class TransferIntegrationTest {
         String access=token(user,"CLIENTE");
         Result created=request("POST","/api/v1/pix-keys",null,access,null);
         assertThat(created.status()).as(created.body()).isEqualTo(200);
-        UUID key=UUID.fromString(json.readTree(created.body()).path("key").asText());
+        UUID key=UUID.fromString(json.readTree(created.body()).path("key").asString());
         if (new BigDecimal(funding).signum()>0)
             ledger.deposit(manager,account,Money.parse(funding),"Saldo inicial de teste",UUID.randomUUID());
         return new Client(user,account,book,key,access);
@@ -126,7 +126,7 @@ class TransferIntegrationTest {
         assertThat(result.status()).as(result.body()).isEqualTo(status);
     }
     UUID operation(Result result) {
-        return UUID.fromString(json.readTree(result.body()).path("id").asText());
+        return UUID.fromString(json.readTree(result.body()).path("id").asString());
     }
     int transfers(Client source) {
         return jdbc.queryForObject("select count(*) from ledger_operations where account_id=? and kind='TRANSFER'",
@@ -161,7 +161,7 @@ class TransferIntegrationTest {
     void keysTransferStatementsAndReceiptAuthorization() throws Exception {
         Client a=client("100"),b=client("0"),stranger=client("0");
         Result repeatedKey=request("POST","/api/v1/pix-keys",null,a.token(),null);
-        assertThat(json.readTree(repeatedKey.body()).path("key").asText()).isEqualTo(a.key().toString());
+        assertThat(json.readTree(repeatedKey.body()).path("key").asString()).isEqualTo(a.key().toString());
         assertThat(json.readTree(request("GET","/api/v1/pix-keys/me",null,a.token(),null).body()).size()).isEqualTo(1);
         assertStatus(request("GET","/api/v1/pix-keys/"+b.key().toString().toUpperCase(),null,a.token(),null),200);
         Result sent=transfer(a,b,"40.00",UUID.randomUUID());
@@ -184,8 +184,8 @@ class TransferIntegrationTest {
             JsonNode entries=json.readTree(request("GET","/api/v1/accounts/me/statement",null,c.token(),null).body());
             BigDecimal reconstructed=BigDecimal.ZERO;
             for(JsonNode entry:entries) {
-                BigDecimal amount=new BigDecimal(entry.path("amount").asText());
-                reconstructed=reconstructed.add("CREDIT".equals(entry.path("side").asText())?amount:amount.negate());
+                BigDecimal amount=new BigDecimal(entry.path("amount").asString());
+                reconstructed=reconstructed.add("CREDIT".equals(entry.path("side").asString())?amount:amount.negate());
             }
             assertThat(reconstructed).isEqualByComparingTo(balance(c));
         }
@@ -487,7 +487,7 @@ class TransferIntegrationTest {
             producer.send(new org.apache.kafka.clients.producer.ProducerRecord<>(topic,"valid",payload)).get();
             producer.send(new org.apache.kafka.clients.producer.ProducerRecord<>(topic,"valid",payload)).get();
         }
-        UUID event=UUID.fromString(json.readTree(payload).path("eventId").asText());
+        UUID event=UUID.fromString(json.readTree(payload).path("eventId").asString());
         long deadline=System.nanoTime()+Duration.ofSeconds(30).toNanos();
         while(System.nanoTime()<deadline &&
             (jdbc.queryForObject("select count(*) from consumed_events where event_id=?",Integer.class,event)==0 ||
@@ -543,8 +543,8 @@ class TransferIntegrationTest {
         highLimits(a);
         Result result=transfer(a,b,"2000",key);
         assertStatus(result,201);
-        assertThat(json.readTree(result.body()).path("status").asText()).isEqualTo("AWAITING_REVIEW");
-        return UUID.fromString(json.readTree(result.body()).path("id").asText());
+        assertThat(json.readTree(result.body()).path("status").asString()).isEqualTo("AWAITING_REVIEW");
+        return UUID.fromString(json.readTree(result.body()).path("id").asString());
     }
     Result decision(UUID id,boolean approve,String access) throws Exception {
         return request("POST","/api/v1/admin/fraud-cases/"+id+"/decision",
@@ -558,19 +558,19 @@ class TransferIntegrationTest {
         assertThat(balance(a)).isEqualByComparingTo("3000");
         assertThat(ledger.available(a.ledger())).isEqualByComparingTo("1000");
         var replay=transfer(a,b,"2000",key);
-        assertThat(json.readTree(replay.body()).path("id").asText()).isEqualTo(id.toString());
+        assertThat(json.readTree(replay.body()).path("id").asString()).isEqualTo(id.toString());
         assertStatus(transfer(a,b,"2001",key),409);
         var results=together(()->decision(id,true,managerToken),()->decision(id,true,managerToken));
         for(var r:results) assertStatus(r,200);
-        String op=json.readTree(results.getFirst().body()).path("id").asText();
-        assertThat(json.readTree(results.getLast().body()).path("id").asText()).isEqualTo(op);
+        String op=json.readTree(results.getFirst().body()).path("id").asString();
+        assertThat(json.readTree(results.getLast().body()).path("id").asString()).isEqualTo(op);
         assertThat(balance(a)).isEqualByComparingTo("1000");
         assertThat(balance(b)).isEqualByComparingTo("2000");
         assertThat(ledger.reserved(a.ledger())).isEqualByComparingTo("0");
         assertThat(jdbc.queryForObject("select count(*) from event_outbox where operation_id=?",Integer.class,UUID.fromString(op))).isEqualTo(1);
         assertThat(jdbc.queryForObject("select decided_by from fraud_cases where id=?",UUID.class,id)).isEqualTo(manager);
         assertThat(jdbc.queryForObject("select decision_reason from fraud_cases where id=?",String.class,id)).isEqualTo("Origem confirmada");
-        assertThat(json.readTree(transfer(a,b,"2000",key).body()).path("id").asText()).isEqualTo(op);
+        assertThat(json.readTree(transfer(a,b,"2000",key).body()).path("id").asString()).isEqualTo(op);
     }
     @Test
     void reservedFundsCannotBeSpentOrReversedAndRejectionReleases() throws Exception {
@@ -578,8 +578,8 @@ class TransferIntegrationTest {
         Client a=client("3000"),b=client("0");
         UUID id=pending(a,b,UUID.randomUUID());
         Result view=request("GET","/api/v1/accounts/me/balance",null,a.token(),null);
-        assertThat(json.readTree(view.body()).path("reserved").asText()).isEqualTo("2000.00");
-        assertThat(json.readTree(view.body()).path("available").asText()).isEqualTo("1000.00");
+        assertThat(json.readTree(view.body()).path("reserved").asString()).isEqualTo("2000.00");
+        assertThat(json.readTree(view.body()).path("available").asString()).isEqualTo("1000.00");
         assertStatus(transfer(a,b,"1001",UUID.randomUUID()),422);
         UUID deposit=jdbc.queryForObject("select id from ledger_operations where account_id=? and kind='DEPOSIT'",UUID.class,a.account());
         assertStatus(request("POST","/api/v1/admin/deposits/"+deposit+"/reversal",Map.of("reason","Teste"),managerToken,UUID.randomUUID()),422);
@@ -642,8 +642,8 @@ class TransferIntegrationTest {
         for(int i=0;i<5;i++) assertStatus(transfer(a,b,"101",UUID.randomUUID()),422);
         UUID key=UUID.randomUUID();
         Result result=transfer(a,b,"1",key);
-        UUID id=UUID.fromString(json.readTree(result.body()).path("id").asText());
-        assertThat(json.readTree(result.body()).path("status").asText()).isEqualTo("AWAITING_REVIEW");
+        UUID id=UUID.fromString(json.readTree(result.body()).path("id").asString());
+        assertThat(json.readTree(result.body()).path("status").asString()).isEqualTo("AWAITING_REVIEW");
         assertThat(jdbc.queryForObject("select rules from fraud_cases where id=?",String.class,id)).contains("ATTEMPT_VOLUME");
         for(int i=0;i<14;i++) assertStatus(transfer(a,b,"101",UUID.randomUUID()),422);
         assertStatus(transfer(a,b,"1",UUID.randomUUID()),429);
@@ -708,8 +708,8 @@ class TransferIntegrationTest {
         Client a=client("3000"),b=client("0"); highLimits(a); UUID key=UUID.randomUUID();
         var results=together(()->transfer(a,b,"2000",key),()->transfer(a,b,"2000",key));
         for(var r:results) assertStatus(r,201);
-        assertThat(json.readTree(results.getFirst().body()).path("id").asText())
-            .isEqualTo(json.readTree(results.getLast().body()).path("id").asText());
+        assertThat(json.readTree(results.getFirst().body()).path("id").asString())
+            .isEqualTo(json.readTree(results.getLast().body()).path("id").asString());
         assertThat(ledger.reserved(a.ledger())).isEqualByComparingTo("2000");
         assertThat(balance(b)).isEqualByComparingTo("0");
         assertThat(jdbc.queryForObject("select count(*) from fraud_cases where actor_id=? and request_key=?",Integer.class,a.user(),key)).isEqualTo(1);
@@ -747,7 +747,7 @@ class TransferIntegrationTest {
         var response=http.send(req,HttpResponse.BodyHandlers.ofString());
         assertThat(response.statusCode()).isEqualTo(201);
         assertThat(response.headers().firstValue("X-Correlation-ID")).contains(correlation.toString());
-        UUID op=UUID.fromString(json.readTree(response.body()).path("id").asText());
+        UUID op=UUID.fromString(json.readTree(response.body()).path("id").asString());
         assertThat(jdbc.queryForObject("select actor_id from audit_events where resource_id=? and action='TRANSFER'",UUID.class,op)).isEqualTo(a.user());
         assertThat(jdbc.queryForObject("select correlation_id from audit_events where resource_id=? and action='TRANSFER'",UUID.class,op)).isEqualTo(correlation);
         String auditor=token(user("AUDITOR"),"AUDITOR");

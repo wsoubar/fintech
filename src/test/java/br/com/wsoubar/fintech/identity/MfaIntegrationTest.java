@@ -1,7 +1,6 @@
 package br.com.wsoubar.fintech.identity;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -10,7 +9,6 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.*;
 import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Value;
@@ -62,11 +60,11 @@ class MfaIntegrationTest {
         String credentials=json.writeValueAsString(Map.of("login",login,"password",password));
         assertThat(request("POST","/api/v1/auth/register",credentials,null).status()).isEqualTo(201);
         var issued=json.readTree(request("POST","/api/v1/auth/login",credentials,null).body());
-        String access=issued.path("accessToken").asText();
-        String refresh=issued.path("refreshToken").asText();
+        String access=issued.path("accessToken").asString();
+        String refresh=issued.path("refreshToken").asString();
         var setup=request("POST","/api/v1/auth/totp/start",json.writeValueAsString(Map.of("password",password)),access);
         assertThat(setup.status()).as(setup.body()).isEqualTo(200);
-        String secret=json.readTree(setup.body()).path("secret").asText();
+        String secret=json.readTree(setup.body()).path("secret").asString();
         byte[] bytes=decode(secret);
         long step=java.time.Instant.now().getEpochSecond()/30;
         var confirm=request("POST","/api/v1/auth/totp/confirm",json.writeValueAsString(Map.of("code",Totp.code(bytes,step))),access);
@@ -80,7 +78,7 @@ class MfaIntegrationTest {
         String totp=json.writeValueAsString(Map.of("login",login,"password",password,"factor",Totp.code(bytes,step+1)));
         assertThat(request("POST","/api/v1/auth/login",totp,null).status()).isEqualTo(200);
         assertThat(request("POST","/api/v1/auth/login",totp,null).status()).isEqualTo(401);
-        String recovery=json.writeValueAsString(Map.of("login",login,"password",password,"factor",codes.get(0).asText()));
+        String recovery=json.writeValueAsString(Map.of("login",login,"password",password,"factor",codes.get(0).asString()));
         assertThat(request("POST","/api/v1/auth/login",recovery,null).status()).isEqualTo(200);
         assertThat(request("POST","/api/v1/auth/login",recovery,null).status()).isEqualTo(401);
     }

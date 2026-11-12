@@ -61,7 +61,7 @@ public class LedgerService {
         if (reversals != null && reversals > 0)
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Depósito já estornado");
         if (available(ledger).compareTo(original.amount()) < 0)
-            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Saldo insuficiente para estorno");
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, "Saldo insuficiente para estorno");
         UUID op = UUID.randomUUID();
         try {
             jdbc.update("insert into ledger_operations(id,kind,account_id,actor_id,amount,reason,reversal_of) values (?,'REVERSAL',?,?,?,?,?)",

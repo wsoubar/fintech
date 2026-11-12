@@ -15,7 +15,10 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.encrypt.BytesEncryptor;
-import org.springframework.security.crypto.encrypt.Encryptors;
+import org.springframework.security.crypto.encrypt.AesGcmBytesEncryptor;
+import javax.crypto.SecretKeyFactory;
+import javax.crypto.spec.PBEKeySpec;
+import java.security.GeneralSecurityException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -35,7 +38,23 @@ public class MfaService {
         this.passwords=passwords;
         if (Base64.getDecoder().decode(key).length<32)
             throw new IllegalArgumentException("APP_MFA_SECRET_BASE64 precisa de pelo menos 32 bytes");
-        encryption=Encryptors.stronger(key,"2c7b1d95a1b8b3ea31ecaf2ca1c8c9bc");
+        encryption=compatibleEncryptor(key);
+    }
+
+    static BytesEncryptor compatibleEncryptor(String key) {
+        // Preserva a derivação dos segredos TOTP existentes; withPassword usa outra KDF.
+        try {
+            var spec = new PBEKeySpec(key.toCharArray(),
+                HexFormat.of().parseHex("2c7b1d95a1b8b3ea31ecaf2ca1c8c9bc"), 1024, 256);
+            try {
+                return AesGcmBytesEncryptor.withSecretKey(
+                    SecretKeyFactory.getInstance("PBKDF2WithHmacSHA1").generateSecret(spec)).build();
+            } finally {
+                spec.clearPassword();
+            }
+        } catch (GeneralSecurityException ex) {
+            throw new IllegalStateException("Não foi possível configurar a criptografia TOTP", ex);
+        }
     }
 
     public record Setup(String secret, String uri) {}

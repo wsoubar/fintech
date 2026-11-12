@@ -37,7 +37,7 @@ public class LimitService {
             daily.amount().compareTo(perOperation.amount())<0 ||
             (perOperation.amount().compareTo(account.perOperation())==0 &&
              daily.amount().compareTo(account.daily())==0))
-            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,"Solicite um aumento sem reduzir o outro limite");
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT,"Solicite um aumento sem reduzir o outro limite");
         UUID id = UUID.randomUUID();
         int inserted = jdbc.update("""
             insert into limit_requests(id,account_id,requested_by,per_operation,daily)

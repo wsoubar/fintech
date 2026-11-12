@@ -121,7 +121,7 @@ public class TransferService {
         UUID sourceId = sources.getFirst();
         UUID destinationId = keys.resolve(destinationKey).accountId();
         if (sourceId.equals(destinationId))
-            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,"Origem e destino devem ser distintos");
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT,"Origem e destino devem ser distintos");
 
         // A ordenação é a do PostgreSQL em TODOS os fluxos que bloqueiam duas contas.
         long lockStart=System.nanoTime();
@@ -161,9 +161,9 @@ public class TransferService {
         BigDecimal available=ledger.available(source.ledger());
         if(approvedCase!=null) available=available.add(money.amount());
         if (available.compareTo(money.amount())<0)
-            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,"Saldo insuficiente");
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT,"Saldo insuficiente");
         if (money.amount().compareTo(source.perOperation())>0)
-            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,"Limite por operação excedido");
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT,"Limite por operação excedido");
         Instant executedAt = jdbc.queryForObject("select clock_timestamp()",
             (rs,n) -> rs.getTimestamp(1).toInstant());
         var day = executedAt.atZone(BUSINESS_ZONE).toLocalDate();
@@ -176,7 +176,7 @@ public class TransferService {
         BigDecimal held=jdbc.queryForObject("select coalesce(sum(amount),0) from fraud_cases where source_account_id=? and status='PENDING' and (cast(? as uuid) is null or id<>?)",
             BigDecimal.class,sourceId,approvedCase,approvedCase);
         if (used.add(held).add(money.amount()).compareTo(source.daily())>0)
-            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,"Limite diário excedido");
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT,"Limite diário excedido");
 
         if(approvedCase==null) {
             BigDecimal average=jdbc.queryForObject("select coalesce(avg(amount),0) from ledger_operations where kind='TRANSFER' and account_id=? and created_at>=?",
