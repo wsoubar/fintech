@@ -49,3 +49,30 @@ Transferências suspeitas retornam `AWAITING_REVIEW` e reservam saldo por até 3
 A trilha append-only correlaciona movimentações, agendamentos, limites e decisões de fraude; somente AUDITOR consulta `/api/v1/admin/audit-events`. Reconciliação periódica sinaliza divergências sem alterar dados. A credencial `fintech_app` não pode modificar ou excluir ledger/auditoria.
 
 `docker compose --profile observability up -d --build` acrescenta Prometheus (localhost:9090) e Grafana (localhost:3000), com métricas, 13 alertas e dashboard provisionado. O [guia da fase 7](docs/fase-7-auditoria-observabilidade-recuperacao.md) documenta permissões, limites da garantia, validações e o roteiro `scripts/verify-recovery.py` com interrupções, duplicação real no Kafka e restauração reconciliada.
+
+### Documentação interativa da API
+
+Com a aplicação em execução:
+
+- Swagger UI: http://localhost:8080/swagger-ui.html
+- OpenAPI JSON: http://localhost:8080/v3/api-docs
+- OpenAPI YAML: http://localhost:8080/v3/api-docs.yaml
+
+A documentação usa springdoc-openapi 3.2.0 e descreve os endpoints `/api/v1/**`, incluindo
+corpos, respostas, perfis, erros, correlação e idempotência. Consulte também a
+[documentação do springdoc](https://springdoc.org/getting-started.html).
+
+No Swagger, execute o cadastro em **Autenticação** e depois o login. Copie o `accessToken`
+para **Authorize**, sem o prefixo `Bearer`. O cadastro cria somente `CLIENTE`; para abrir
+uma conta, execute `POST /api/v1/accounts`. Funções de gerente/auditor e habilitação em
+`fraud_reviewers` exigem o provisionamento já descrito nas fases correspondentes.
+
+As chamadas de **Try it out** executam operações reais no ambiente configurado (com os
+valores fictícios deste projeto). Depósitos, estornos e transferências exigem um UUID
+no cabeçalho `Idempotency-Key`: repita a chave e o payload ao repetir a mesma operação;
+dados diferentes com a mesma chave retornam `409`. A criação de agendamento gera sua
+própria chave interna e não exige esse cabeçalho; repetir a criação gera outro agendamento.
+
+A UI e os arquivos OpenAPI permitem consulta sem login; a API mantém as verificações de
+JWT, perfil e titularidade. Para desabilitar a documentação, configure `API_DOCS_ENABLED=false`.
+O Swagger não persiste a autorização entre sessões e não usa o validador externo.

@@ -1,5 +1,6 @@
 package br.com.wsoubar.fintech.ledger;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -22,6 +23,7 @@ public class LedgerService {
         this.jdbc = jdbc; this.idempotency = idempotency;
     }
 
+    @Schema(name="LedgerServiceReceipt")
     public record Receipt(UUID id, String kind, UUID accountId, String amount,
                           UUID reversalOf, Instant createdAt, UUID destinationAccountId) {}
 

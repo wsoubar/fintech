@@ -55,6 +55,61 @@ class IdentityIntegrationTest {
     }
 
     @Test
+    void openApiAndSwaggerExposeContractsWithoutOpeningBusinessRoutes() throws Exception {
+        Result response=request("GET","/v3/api-docs",null,null);
+        assertThat(response.status()).as(response.body()).isEqualTo(200);
+        var spec=json.readTree(response.body());
+        assertThat(spec.path("info").path("title").asString()).contains("Fintech");
+        assertThat(spec.path("components").path("securitySchemes").path("bearerAuth").path("scheme").asString()).isEqualTo("bearer");
+        var paths=spec.path("paths");
+        for(String endpoint: new String[]{"/api/v1/auth/register","/api/v1/auth/login","/api/v1/auth/refresh"})
+            assertThat(paths.path(endpoint).path("post").path("security").isEmpty()).isTrue();
+        var transfer=paths.path("/api/v1/transfers").path("post");
+        assertThat(transfer.path("security").get(0).has("bearerAuth")).isTrue();
+        assertThat(transfer.path("description").asString()).contains("CLIENTE","AWAITING_REVIEW");
+        assertThat(transfer.path("responses").has("201")).isTrue();
+        assertThat(transfer.path("responses").has("409")).isTrue();
+        assertThat(transfer.path("responses").has("401")).isTrue();
+        assertThat(transfer.path("responses").has("403")).isTrue();
+        assertThat(transfer.path("responses").path("409").path("content").has("application/problem+json")).isTrue();
+        assertThat(transfer.path("responses").has("422")).isTrue();
+        assertThat(transfer.path("responses").has("503")).isTrue();
+        boolean idempotency=false;
+        for(var param:transfer.path("parameters")) {
+            assertThat(param.path("name").asString()).isNotEqualTo("jwt");
+            if(param.path("name").asString().equals("Idempotency-Key")) {
+                idempotency=true;
+                assertThat(param.path("required").asBoolean()).isTrue();
+                assertThat(param.path("description").asString()).contains("Replay", "409");
+                assertThat(param.path("schema").path("format").asString()).isEqualTo("uuid");
+            }
+        }
+        assertThat(idempotency).isTrue();
+        assertThat(paths.path("/api/v1/admin/fraud-cases").path("get").path("description").asString()).contains("fraud_reviewers");
+        assertThat(paths.path("/api/v1/admin/audit-events").path("get").path("description").asString()).contains("AUDITOR");
+        var schemas=spec.path("components").path("schemas");
+        assertThat(schemas.path("ScheduleControllerRequest").path("properties").has("dueAt")).isTrue();
+        assertThat(schemas.path("LimitServiceRequest").path("properties").has("status")).isTrue();
+        assertThat(schemas.path("FraudControllerDecision").path("properties").has("approve")).isTrue();
+        assertThat(schemas.path("LimitControllerDecision").path("properties").has("approve")).isTrue();
+        assertThat(schemas.path("TransferServiceReceipt").path("properties").has("destinationAccountId")).isTrue();
+        assertThat(paths.has("/actuator/prometheus")).isFalse();
+        assertThat(request("GET","/v3/api-docs.yaml",null,null).status()).isEqualTo(200);
+        var ui=request("GET","/swagger-ui/index.html",null,null);
+        assertThat(ui.status()).as(ui.body()).isEqualTo(200);
+        assertThat(ui.body()).contains("swagger-ui-bundle.js");
+        assertThat(request("GET","/swagger-ui/swagger-ui-bundle.js",null,null).status()).isEqualTo(200);
+        assertThat(request("GET","/swagger-ui/swagger-initializer.js",null,null).body()).contains("/v3/api-docs/swagger-config");
+        var uiConfig=json.readTree(request("GET","/v3/api-docs/swagger-config",null,null).body());
+        assertThat(uiConfig.path("url").asString()).isEqualTo("/v3/api-docs");
+        assertThat(uiConfig.path("persistAuthorization").asBoolean()).isFalse();
+        assertThat(request("GET","/swagger-ui.html",null,null).status()).isEqualTo(302);
+        assertThat(request("GET","/api/v1/accounts/me",null,null).status()).isEqualTo(401);
+        assertThat(request("POST","/api/v1/transfers","{}",null).status()).isEqualTo(401);
+        assertThat(request("GET","/actuator/prometheus",null,null).status()).isEqualTo(401);
+    }
+
+    @Test
     void registerLoginRotateRevokeAndOwnAccount() throws Exception {
         String login = UUID.randomUUID() + "@example.test";
         assertThat(request("GET", "/api/v1/accounts/me", null, null).status()).isEqualTo(401);

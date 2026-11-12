@@ -1,5 +1,6 @@
 package br.com.wsoubar.fintech.limits;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import br.com.wsoubar.fintech.ledger.Money;
 import java.math.BigDecimal;
 import java.sql.ResultSet;
@@ -18,6 +19,7 @@ public class LimitService {
     private final JdbcTemplate jdbc;
     public LimitService(JdbcTemplate jdbc) { this.jdbc = jdbc; }
 
+    @Schema(name="LimitServiceRequest")
     public record Request(UUID id, UUID accountId, String perOperation, String daily,
                           String status, Instant createdAt, UUID decidedBy, Instant decidedAt,
                           String decisionReason) {}

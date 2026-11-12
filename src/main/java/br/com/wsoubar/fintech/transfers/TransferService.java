@@ -1,5 +1,6 @@
 package br.com.wsoubar.fintech.transfers;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import br.com.wsoubar.fintech.ledger.FinancialIdempotency;
 import br.com.wsoubar.fintech.ledger.LedgerService;
 import br.com.wsoubar.fintech.ledger.Money;
@@ -42,6 +43,7 @@ public class TransferService {
         transaction.setTimeout(20);
     }
 
+    @Schema(name="TransferServiceReceipt")
     public record Receipt(UUID id, String status, UUID sourceAccountId, UUID destinationAccountId,
                           UUID destinationKey, String amount, String description, Instant createdAt) {}
     private record Account(UUID id, UUID owner, UUID ledger, String status,

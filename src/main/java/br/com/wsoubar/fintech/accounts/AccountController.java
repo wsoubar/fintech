@@ -1,5 +1,8 @@
 package br.com.wsoubar.fintech.accounts;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import java.util.UUID;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
@@ -10,12 +13,15 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
+@Tag(name="Contas")
+@SecurityRequirement(name="bearerAuth")
 @RestController
 @RequestMapping("/api/v1/accounts")
 public class AccountController {
     private final JdbcTemplate jdbc;
     public AccountController(JdbcTemplate jdbc) { this.jdbc = jdbc; }
 
+    @Operation(summary="Abrir conta", description="CLIENTE. Uma conta ativa por titular.")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @Transactional
@@ -33,6 +39,7 @@ public class AccountController {
         return new Account(account, "ACTIVE");
     }
 
+    @Operation(summary="Consultar minha conta", description="CLIENTE. Retorna a conta do usuário autenticado.")
     @GetMapping("/me")
     public Account me(@AuthenticationPrincipal Jwt jwt) {
         var accounts = jdbc.query("select id,status from customer_accounts where owner_id=? and status <> 'CLOSED'",
@@ -42,6 +49,7 @@ public class AccountController {
         return accounts.getFirst();
     }
 
+    @Operation(summary="Consultar conta por ID", description="CLIENTE consulta apenas a própria conta; GERENTE e AUDITOR podem consultar outras.")
     @GetMapping("/{id}")
     public Account byId(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
         UUID subject = UUID.fromString(jwt.getSubject());

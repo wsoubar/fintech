@@ -1,5 +1,9 @@
 package br.com.wsoubar.fintech.ledger;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -13,6 +17,8 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
+@Tag(name="Livro contábil")
+@SecurityRequirement(name="bearerAuth")
 @RestController
 @RequestMapping("/api/v1")
 public class LedgerController {
@@ -22,6 +28,7 @@ public class LedgerController {
         this.ledger = ledger; this.jdbc = jdbc;
     }
 
+    @Operation(summary="Registrar depósito simulado", description="GERENTE. Valores fictícios; exige Idempotency-Key.")
     @PostMapping("/admin/simulated-deposits")
     @ResponseStatus(HttpStatus.CREATED)
     public LedgerService.Receipt deposit(@AuthenticationPrincipal Jwt jwt,
@@ -30,6 +37,7 @@ public class LedgerController {
             Money.parse(request.amount()),request.reason(),key);
     }
 
+    @Operation(summary="Estornar depósito", description="GERENTE. Estorno compensatório único; exige Idempotency-Key e saldo disponível.")
     @PostMapping("/admin/deposits/{id}/reversal")
     @ResponseStatus(HttpStatus.CREATED)
     public LedgerService.Receipt reverse(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id,
@@ -37,6 +45,7 @@ public class LedgerController {
         return ledger.reverse(UUID.fromString(jwt.getSubject()),id,request.reason(),key);
     }
 
+    @Operation(summary="Consultar saldo", description="CLIENTE. amount é saldo contábil, reserved é reserva antifraude e available é o saldo disponível.")
     @GetMapping("/accounts/me/balance")
     public Balance balance(@AuthenticationPrincipal Jwt jwt) {
         UUID account = myAccount(UUID.fromString(jwt.getSubject()));
@@ -53,6 +62,7 @@ public class LedgerController {
                 rs.getBigDecimal("held").setScale(2).toPlainString(),rs.getBigDecimal("available").setScale(2).toPlainString()),ledgerAccount,account);
     }
 
+    @Operation(summary="Consultar extrato", description="CLIENTE. Paginação: page >= 0; size entre 1 e 100.")
     @GetMapping("/accounts/me/statement")
     public List<Entry> statement(@AuthenticationPrincipal Jwt jwt,
         @RequestParam(defaultValue="0") int page, @RequestParam(defaultValue="20") int size) {
@@ -69,6 +79,7 @@ public class LedgerController {
             account,size,page*size);
     }
 
+    @Operation(summary="Consultar operação", description="CLIENTE participante da operação; GERENTE e AUDITOR possuem acesso ampliado.")
     @GetMapping("/operations/{id}")
     public LedgerService.Receipt receipt(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
         UUID actor = UUID.fromString(jwt.getSubject());
@@ -92,8 +103,8 @@ public class LedgerController {
         return rows.getFirst();
     }
 
-    public record Deposit(@NotNull UUID accountId,@NotBlank String amount,@NotBlank String reason) {}
+    public record Deposit(@NotNull UUID accountId,@NotBlank @Schema(description="Valor monetário positivo em string decimal, com até duas casas", example="10.00") String amount,@NotBlank String reason) {}
     public record Reversal(@NotBlank String reason) {}
-    public record Balance(UUID accountId,String amount,String reserved,String available) {}
-    public record Entry(UUID operationId,String kind,String side,String amount,Instant createdAt) {}
+    public record Balance(UUID accountId,@Schema(description="Saldo contábil em string decimal", example="10.00") String amount,String reserved,String available) {}
+    public record Entry(UUID operationId,String kind,String side,@Schema(description="Valor monetário positivo em string decimal, com até duas casas", example="10.00") String amount,Instant createdAt) {}
 }

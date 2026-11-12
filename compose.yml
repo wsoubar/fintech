@@ -47,6 +47,7 @@ services:
     build: .
     image: ${FINTECH_IMAGE:-fintech-local:dev}
     environment:
+      API_DOCS_ENABLED: ${API_DOCS_ENABLED:-true}
       REDIS_HOST: redis
       APP_KAFKA_BOOTSTRAP: kafka:19092
       DB_URL: ${APP_DB_URL:-jdbc:postgresql://db:5432/fintech}
