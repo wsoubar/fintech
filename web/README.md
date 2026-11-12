@@ -20,9 +20,12 @@ Abra http://localhost:4200. O backend Spring precisa estar em http://127.0.0.1:8
 - Login e fator TOTP ou código de recuperação opcional; mostrar/ocultar senha.
 - Rotas protegidas, logout e renovação única compartilhada entre requisições concorrentes. Tokens somente em memória; recarregar exige login. Guards e claims orientam a interface; a API continua autorizando cada ação.
 - Abertura/consulta da própria conta e saldos contábil, reservado e disponível.
+- Extrato paginado (20 registros), filtros por movimento/tipo na página atual e comprovantes por operação.
+- Criação/listagem de chave aleatória, consulta do destinatário por chave e conta, revisão e confirmação do Pix interno.
+- Reenvio explícito com mesmo corpo e Idempotency-Key após resultado incerto; consulta manual de transferência/caso antifraude e distinção entre reserva e liquidação.
 - Erros, carregamento, conta ainda não aberta, reconciliação após resposta perdida na abertura e temas claro/escuro responsivos.
 
-A abertura não é repetida automaticamente após falha de rede. O frontend consulta a conta antes de permitir uma nova tentativa. Sessão persistente, extrato/comprovantes, transferências, agendamentos, ativação de MFA e ferramentas administrativas ficam para próximas etapas. O campo MFA atual serve para entrar com um fator já habilitado pela API.
+A abertura não é repetida automaticamente após falha de rede. O frontend consulta a conta antes de permitir uma nova tentativa. Sessão persistente, agendamentos, ativação de MFA e ferramentas administrativas ficam para próximas etapas. O campo MFA atual serve para entrar com um fator já habilitado pela API.
 
 ## Verificar
 
@@ -48,3 +51,13 @@ Esse teste cria um cliente e uma conta fictícia, lê os saldos e confirma logou
 ## Entrega estática
 
 `npm run build` gera `dist/web/browser`. Em publicação futura, o servidor deve encaminhar `/api/**` para Spring e oferecer `index.html` como fallback das rotas Angular. `ng serve` e seu proxy servem apenas ao desenvolvimento. Esta entrega não configura hospedagem nem altera a imagem Docker do backend.
+
+## Extrato e Pix interno
+
+O extrato não oferece filtros globais de período nem total de páginas na API. Os filtros visíveis atuam somente na página carregada. Os comprovantes exibem os dados da operação disponíveis no backend.
+
+A API possui apenas criação/listagem de chave aleatória, sem exclusão nem nome do destinatário. A revisão identifica o destino por conta e chave. Valores são normalizados como strings decimais, sem cálculos em ponto flutuante.
+
+Uma transferência com resposta incerta mantém sua intenção e chave de idempotência em memória durante a navegação. O reenvio é explícito e preserva os dados; edição fica bloqueada até resolução. Não recarregue a página nesse estado: a memória é perdida. Ao sair ou expirar a sessão, os dados financeiros em memória são limpos.
+
+AWAITING_REVIEW significa reserva para análise, sem liquidação. Guarde o identificador do caso e use a consulta manual; a aprovação pode retornar outro identificador, agora da operação. O último resultado é preservado durante a navegação da sessão. Não há polling automático.

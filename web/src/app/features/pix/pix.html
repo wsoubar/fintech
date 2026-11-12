@@ -1,0 +1,145 @@
+<div class="finance-page">
+  <span class="eyebrow">TRANSFERÊNCIAS ENTRE CONTAS DESTE BANCO</span>
+  <h1>Pix interno</h1>
+  <p>Use uma chave aleatória do ambiente didático. Os valores são fictícios.</p>
+  @if (error()) {
+    <p class="message error" role="alert">{{ error() }}</p>
+  }
+  @if (notice()) {
+    <p class="message" role="status">{{ notice() }}</p>
+  }
+  <div class="finance-grid">
+    <section class="panel">
+      <h2>Enviar Pix</h2>
+      @if (api.intent(); as intent) {
+        <h3>Revise a transferência</h3>
+        @if (intent.uncertain) {
+          <p class="message">
+            O resultado anterior não foi confirmado. Reenvie a mesma transferência antes de iniciar
+            outra. Não recarregue a página até conferir o resultado.
+          </p>
+        }
+        <dl>
+          <dt>Conta de destino</dt>
+          <dd>{{ intent.accountId }}</dd>
+          <dt>Chave</dt>
+          <dd>{{ intent.body.destinationKey }}</dd>
+          <dt>Valor</dt>
+          <dd>{{ money(intent.body.amount) }}</dd>
+          <dt>Descrição</dt>
+          <dd>{{ intent.body.description || 'Sem descrição' }}</dd>
+        </dl>
+        <p>Confira os identificadores. A API não informa o nome do titular.</p>
+        <div class="actions">
+          <button class="primary" (click)="confirm()" [disabled]="busy()">
+            {{
+              busy()
+                ? 'Enviando…'
+                : intent.uncertain
+                  ? 'Reenviar mesma transferência'
+                  : 'Confirmar transferência'
+            }}</button><button
+            class="secondary"
+            (click)="edit()"
+            [disabled]="busy() || intent.uncertain"
+          >
+            Editar
+          </button>
+        </div>
+      } @else {
+        <form (submit)="review(); $event.preventDefault()">
+          <fieldset [disabled]="busy()">
+            <label
+              >Chave aleatória do destinatário<input
+                [formField]="fields.key"
+                autocomplete="off"
+                spellcheck="false" /></label
+            ><label
+              >Valor em reais<input
+                [formField]="fields.amount"
+                inputmode="decimal"
+                placeholder="0,00"
+            /></label>
+            <p class="hint">Sem separador de milhar. Exemplo: 1250,50.</p>
+            <label
+              >Descrição (opcional)<textarea [formField]="fields.description" rows="3"></textarea>
+            </label>
+            @if (fields.key().touched() && fields.key().invalid()) {
+              <p class="field-error">Informe uma chave aleatória UUID válida.</p>
+            }
+            @if (fields.amount().touched() && fields.amount().invalid()) {
+              <p class="field-error">Informe um valor positivo com até duas casas decimais.</p>
+            }
+            @if (fields.description().invalid()) {
+              <p class="field-error">A descrição deve ter até 500 caracteres.</p>
+            }
+            <button class="primary" [disabled]="fields().invalid() || busy()">
+              Consultar e revisar
+            </button>
+          </fieldset>
+        </form>
+      }
+    </section>
+    <section class="panel">
+      <h2>Minhas chaves</h2>
+      <p>Uma chave aleatória para receber Pix interno.</p>
+      @for (key of keys(); track key.key) {
+        <dl>
+          <dt>Chave Pix</dt>
+          <dd class="key">{{ key.key }}</dd>
+          <dt>Conta</dt>
+          <dd>{{ key.accountId }}</dd>
+        </dl>
+      }
+      @if (!keys().length && !busy()) {
+        <p>Nenhuma chave carregada. É necessário ter uma conta ativa.</p>
+      }
+      <div class="actions">
+        <button class="secondary" (click)="loadKeys()" [disabled]="busy()">Atualizar chaves</button>
+        @if (!keys().length) {
+          <button class="primary" (click)="createKey()" [disabled]="busy()">Criar chave</button>
+        }
+      </div>
+    </section>
+  </div>
+  <section class="panel" aria-label="Consultar transferência">
+    <h2>Consultar transferência ou caso</h2>
+    <p>Use o identificador de uma operação Pix ou de um caso antifraude de que você participa.</p>
+    <form (submit)="lookup(); $event.preventDefault()">
+      <label>Identificador da transferência ou caso<input [formField]="lookupForm.id" /></label
+      ><button class="secondary" [disabled]="busy() || lookupForm().invalid()">
+        Consultar situação
+      </button>
+    </form>
+  </section>
+  @if (result(); as r) {
+    <section class="panel receipt" aria-label="Resultado da transferência">
+      <span class="eyebrow">PIX INTERNO · {{ status(r.status) }}</span>
+      <h2>{{ status(r.status) }}</h2>
+      <h2>{{ money(r.amount) }}</h2>
+      @if (r.status === 'AWAITING_REVIEW') {
+        <p class="message">
+          Saldo reservado para análise antifraude. A transferência ainda não foi liquidada.
+        </p>
+      }
+      <dl>
+        <dt>{{ r.status === 'COMPLETED' ? 'Operação' : 'Caso antifraude' }}</dt>
+        <dd>{{ r.id }}</dd>
+        <dt>Data</dt>
+        <dd>{{ r.createdAt | date: 'dd/MM/yyyy HH:mm:ss' }}</dd>
+        <dt>Origem</dt>
+        <dd>{{ r.sourceAccountId }}</dd>
+        <dt>Destino</dt>
+        <dd>{{ r.destinationAccountId }}</dd>
+        <dt>Chave de destino</dt>
+        <dd>{{ r.destinationKey }}</dd>
+        <dt>Descrição</dt>
+        <dd>{{ r.description || 'Sem descrição' }}</dd>
+      </dl>
+      <button class="secondary" (click)="refreshResult()" [disabled]="busy()">
+        Atualizar situação
+      </button>
+      <p class="hint">Guarde este identificador para consulta. Não há atualização automática.</p>
+    </section>
+  }
+</div>

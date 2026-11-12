@@ -1,0 +1,101 @@
+<div class="finance-page">
+  <div class="page-heading">
+    <div>
+      <span class="eyebrow">SUA MOVIMENTAÇÃO</span>
+      <h1>Extrato</h1>
+      <p>Entradas e saídas da sua conta, com valores fictícios.</p>
+    </div>
+    <button class="secondary" (click)="load(page())" [disabled]="busy()">Atualizar extrato</button>
+  </div>
+  @if (error()) {
+    <p class="message error" role="alert">{{ error() }}</p>
+  }
+  <section class="panel" aria-label="Movimentações" [attr.aria-busy]="busy()">
+    <div class="filters">
+      <label
+        >Movimento<select [formField]="filterForm.side">
+          <option value="">Todos</option>
+          <option value="CREDIT">Entradas</option>
+          <option value="DEBIT">Saídas</option>
+        </select></label
+      ><label
+        >Tipo<select [formField]="filterForm.kind">
+          <option value="">Todos</option>
+          <option value="TRANSFER">Pix interno</option>
+          <option value="DEPOSIT">Depósito simulado</option>
+          <option value="REVERSAL">Estorno</option>
+        </select></label
+      >
+    </div>
+    <p class="hint">
+      Os filtros se aplicam somente aos 20 registros da página carregada. Datas no seu fuso local.
+    </p>
+    @if (busy()) {
+      <p role="status">Carregando extrato…</p>
+    }
+    @for (entry of visible(); track $index) {
+      <article class="movement">
+        <div>
+          <strong>{{ kind(entry.kind) }}</strong>
+          <p>
+            {{ entry.createdAt | date: 'dd/MM/yyyy HH:mm' }} ·
+            {{ entry.side === 'CREDIT' ? 'Entrada' : 'Saída' }}
+          </p>
+        </div>
+        <strong>{{ entry.side === 'DEBIT' ? '−' : '+' }} {{ money(entry.amount) }}</strong
+        ><button
+          class="secondary"
+          (click)="showReceipt(entry.operationId)"
+          [disabled]="receiptBusy()"
+        >
+          Ver comprovante
+        </button>
+      </article>
+    }
+    @if (!busy() && !visible().length) {
+      <p role="status">Nenhuma movimentação nesta página para os filtros selecionados.</p>
+    }
+    <div class="actions">
+      <button class="secondary" (click)="load(page() - 1)" [disabled]="busy() || page() === 0">
+        Anterior</button
+      ><span>Página {{ page() + 1 }}</span
+      ><button
+        class="secondary"
+        (click)="load(page() + 1)"
+        [disabled]="busy() || entries().length < 20"
+      >
+        Próxima
+      </button>
+    </div>
+  </section>
+  @if (receiptBusy()) {
+    <p role="status">Carregando comprovante…</p>
+  }
+  @if (receiptError()) {
+    <p class="message error" role="alert">{{ receiptError() }}</p>
+  }
+  @if (receipt(); as r) {
+    <section class="panel receipt" aria-label="Comprovante">
+      <span class="eyebrow">COMPROVANTE · VALORES FICTÍCIOS</span>
+      <h2>{{ kind(r.kind) }}</h2>
+      <h2>{{ money(r.amount) }}</h2>
+      <dl>
+        <dt>Operação</dt>
+        <dd>{{ r.id }}</dd>
+        <dt>Data</dt>
+        <dd>{{ r.createdAt | date: 'dd/MM/yyyy HH:mm:ss' }}</dd>
+        <dt>Conta de origem</dt>
+        <dd>{{ r.accountId }}</dd>
+        @if (r.destinationAccountId) {
+          <dt>Conta de destino</dt>
+          <dd>{{ r.destinationAccountId }}</dd>
+        }
+        @if (r.reversalOf) {
+          <dt>Operação estornada</dt>
+          <dd>{{ r.reversalOf }}</dd>
+        }
+      </dl>
+      <button class="secondary" (click)="receipt.set(null)">Fechar comprovante</button>
+    </section>
+  }
+</div>

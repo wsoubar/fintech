@@ -1,6 +1,6 @@
 # Plano do frontend — Fintech
 
-Data: 12/11/2026. Situação: entrega inicial Angular implementada; validação integrada com API real e demais etapas pendentes.
+Data: 12/11/2026. Situação: autenticação, conta, extrato/comprovantes e Pix interno implementados; integração com API real e etapas seguintes pendentes.
 
 ## Objetivo
 
@@ -74,7 +74,7 @@ Aceite final: cadastro → login → abertura → depósito pelo gerente → Pix
 
 - Não há endpoint de sessão/perfil nem de capacidades do gerente: usar as claims disponíveis para navegação e tratar 403 na análise de fraude; considerar endpoint de capacidades apenas se a experiência justificar.
 - A criação de agendamento não aceita chave de idempotência. Bloquear clique repetido não resolve resposta perdida: não repetir automaticamente; consultar listagem antes de qualquer nova tentativa. Idempotência no backend é evolução recomendada antes de ampliar esse fluxo.
-- Não existe consulta dedicada do caso antifraude pelo cliente. Confirmar o contrato de replay da transferência com a chave original para atualizar o resultado em análise; não tratar o ID do caso como ID de operação. Limitar consultas periódicas à tela ativa.
+- O cliente consulta transferência ou caso antifraude por `GET /api/v1/transfers/{id}`. Após aprovação, o recibo pode retornar o ID da operação liquidada. Não tratar ID de caso como ID de operação. A interface usa atualização manual.
 - Casos antifraude têm teto de 100 itens; auditoria aceita correlação e limite até 100. Informar o recorte na UI; paginação e filtros históricos completos dependem de mudanças no backend.
 - Sessão persistente exigiria projeto próprio de cookies HttpOnly/Secure, proteção CSRF e adaptação do backend ou BFF. Não armazenar refresh token em localStorage como atalho.
 - Confirmar durante a etapa 1 os esquemas reais do OpenAPI, os erros HTTP e o provisionamento de usuários de teste. Eventuais mudanças no backend devem ser pequenas, justificadas e testadas.
@@ -91,4 +91,12 @@ Executar etapas 1–3 como primeiro marco demonstrável do cliente; seguir com 4
 
 Criados cadastro, login com fator TOTP/recuperação opcional, logout, guard de sessão, renovação concorrente, abertura/consulta da própria conta e consulta dos três saldos. Incluídos temas claro/escuro e navegação responsiva. Gerente e auditor têm acesso autenticado com aviso de ferramentas futuras, sem controles financeiros ainda.
 
-As etapas 2–5 permanecem pendentes, exceto a consulta de saldos antecipada nesta entrega. A CI passou a incluir verificações Angular e testes de navegador com API simulada; o resultado remoto dessa alteração depende de publicação futura. Consulte `web/README.md` para execução, limitações e testes integrados opcionais com a API real.
+As telas das etapas 2 e 3 foram implementadas na entrega seguinte; a validação integrada com backend real permanece pendente. As etapas 4 e 5 continuam pendentes. A CI passou a incluir verificações Angular e testes de navegador com API simulada; o resultado remoto dessa alteração depende de publicação futura. Consulte `web/README.md` para execução, limitações e testes integrados opcionais com a API real.
+
+## Entrega de extrato e Pix interno
+
+Implementadas telas protegidas para CLIENTE: extrato paginado, filtros de movimento/tipo limitados à página, comprovantes, criação/listagem de chave aleatória, consulta do destino, revisão e confirmação de Pix interno. A API não oferece nome do titular, remoção de chave ou filtro global de período; esses controles não foram inventados na interface.
+
+Valores usam strings decimais e formatação sem perda de centavos. O mesmo corpo e UUID de idempotência são preservados em resultado incerto, inclusive durante navegação. Reenvio somente explícito, edição bloqueada enquanto houver incerteza e limpeza ao encerrar a sessão. Resultado AWAITING_REVIEW aparece como saldo reservado, com consulta manual do caso e distinção da operação liquidada. A memória não sobrevive a recarregamento.
+
+Testes unitários e de navegador cobrem paginação/filtros/comprovante, normalização monetária, resposta perdida, reenvio idempotente, clique duplicado, própria conta e transição de caso antifraude para operação. Os testes de navegador utilizam API simulada; integração real e CI remota desta alteração continuam pendentes.

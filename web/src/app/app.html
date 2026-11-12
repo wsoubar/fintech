@@ -29,6 +29,14 @@
           <a routerLink="/conta" routerLinkActive="active" ariaCurrentWhenActive="page"
             ><span aria-hidden="true">▦</span> Visão geral <span aria-hidden="true">↗</span></a
           >
+          @if (session.role() === 'CLIENTE') {
+            <a routerLink="/extrato" routerLinkActive="active" ariaCurrentWhenActive="page"
+              >Extrato</a
+            >
+            <a routerLink="/pix" routerLinkActive="active" ariaCurrentWhenActive="page"
+              >Pix interno</a
+            >
+          }
         </nav>
         <div class="sidebar-note">
           <span aria-hidden="true">◇</span><strong>Aprender também<br />é investir.</strong>
