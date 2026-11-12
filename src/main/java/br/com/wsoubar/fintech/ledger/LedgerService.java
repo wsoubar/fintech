@@ -53,6 +53,10 @@ public class LedgerService {
         if (originals.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Depósito não encontrado");
         Original original = originals.getFirst();
         UUID ledger = activeLedger(original.accountId());
+        Integer reversals = jdbc.queryForObject("select count(*) from ledger_operations where reversal_of=?",
+            Integer.class, originalId);
+        if (reversals != null && reversals > 0)
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Depósito já estornado");
         if (balance(ledger).compareTo(original.amount()) < 0)
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Saldo insuficiente para estorno");
         UUID op = UUID.randomUUID();
