@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -34,6 +35,7 @@ class IdentityIntegrationTest {
 
     @Value("${local.server.port}") int port;
     @Autowired JdbcTemplate jdbc;
+    @Autowired TransactionTemplate transactions;
     final HttpClient http = HttpClient.newHttpClient();
     final ObjectMapper json = new ObjectMapper();
 
@@ -175,6 +177,21 @@ class IdentityIntegrationTest {
             UUID.randomUUID(),UUID.fromString(account),
             jdbc.queryForObject("select id from app_users where login=?",UUID.class,manager)))
             .isInstanceOf(Exception.class);
+        UUID accountId = UUID.fromString(account);
+        UUID customerLedger = jdbc.queryForObject(
+            "select ledger_account_id from customer_accounts where id=?",UUID.class,accountId);
+        UUID actor = jdbc.queryForObject("select id from app_users where login=?",UUID.class,manager);
+        Integer before = jdbc.queryForObject("select count(*) from ledger_operations",Integer.class);
+        assertThatThrownBy(() -> transactions.executeWithoutResult(tx -> {
+            UUID malformed = UUID.randomUUID();
+            jdbc.update("insert into ledger_operations(id,kind,account_id,actor_id,amount,reason) values (?,'DEPOSIT',?,?,10,'wrong mapping')",
+                malformed,accountId,actor);
+            jdbc.update("insert into ledger_postings(id,operation_id,ledger_account_id,side,amount) values (?,?,?,'DEBIT',10)",
+                UUID.randomUUID(),malformed,customerLedger);
+            jdbc.update("insert into ledger_postings(id,operation_id,ledger_account_id,side,amount) values (?,?,?,'CREDIT',10)",
+                UUID.randomUUID(),malformed,UUID.fromString("00000000-0000-0000-0000-000000000001"));
+        })).isInstanceOf(Exception.class);
+        assertThat(jdbc.queryForObject("select count(*) from ledger_operations",Integer.class)).isEqualTo(before);
     }
 
     @Test
