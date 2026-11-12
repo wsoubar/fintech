@@ -1,6 +1,6 @@
 # Plano do frontend — Fintech
 
-Data: 12/11/2026. Situação: funcionalidades das etapas 1–5 implementadas; etapa 6 e aceite integrado do navegador com API real pendentes.
+Data: 12/11/2026. Situação: etapas 1–6 implementadas e validação integrada automatizada local concluída. Aceite humano com leitor de tela e execução remota das alterações desta entrega permanecem separados, conforme o relatório de validação.
 
 ## Objetivo
 
@@ -91,7 +91,7 @@ Executar etapas 1–3 como primeiro marco demonstrável do cliente; seguir com 4
 
 Criados cadastro, login com fator TOTP/recuperação opcional, logout, guard de sessão, renovação concorrente, abertura/consulta da própria conta e consulta dos três saldos. Incluídos temas claro/escuro e navegação responsiva. As ferramentas de gerente e auditor foram adicionadas na entrega das etapas 4 e 5.
 
-As telas das etapas 2 e 3 foram implementadas na entrega seguinte; a validação integrada com backend real permanece pendente. As funcionalidades das etapas 4 e 5 foram implementadas na entrega descrita abaixo; o aceite integrado permanece pendente. A CI passou a incluir verificações Angular e testes de navegador com API simulada; o resultado remoto dessa alteração depende de publicação futura. Consulte `web/README.md` para execução, limitações e testes integrados opcionais com a API real.
+As telas das etapas 2 e 3 e as funcionalidades das etapas 4 e 5 foram implementadas nas entregas descritas abaixo. A validação integrada com backend real foi concluída na etapa 6; consulte `web/README.md` para execução e `validacao-frontend.md` para resultados e limitações. A CI inclui verificações Angular e testes de navegador simulados e reais.
 
 ## Entrega de extrato e Pix interno
 
@@ -99,7 +99,7 @@ Implementadas telas protegidas para CLIENTE: extrato paginado, filtros de movime
 
 Valores usam strings decimais e formatação sem perda de centavos. O mesmo corpo e UUID de idempotência são preservados em resultado incerto, inclusive durante navegação. Reenvio somente explícito, edição bloqueada enquanto houver incerteza e limpeza ao encerrar a sessão. Resultado AWAITING_REVIEW aparece como saldo reservado, com consulta manual do caso e distinção da operação liquidada. A memória não sobrevive a recarregamento.
 
-Testes unitários e de navegador cobrem paginação/filtros/comprovante, normalização monetária, resposta perdida, reenvio idempotente, clique duplicado, própria conta e transição de caso antifraude para operação. Os testes de navegador utilizam API simulada; integração real e CI remota desta alteração continuam pendentes.
+Testes unitários e de navegador cobrem paginação/filtros/comprovante, normalização monetária, resposta perdida, reenvio idempotente, clique duplicado, própria conta e transição de caso antifraude para operação. Nesta entrega, os testes de navegador utilizavam API simulada. A integração real foi acrescentada na etapa 6, e a CI do commit que reúne as etapas 4 e 5 foi aprovada.
 
 ## Entrega das etapas 4 e 5 — agendamentos, segurança e perfis administrativos
 
@@ -111,4 +111,12 @@ Testes unitários e de navegador cobrem paginação/filtros/comprovante, normali
 
 A listagem antifraude passou a retornar `amount` como string decimal para preservar centavos e grandes valores no JavaScript, alinhada aos demais recibos. `rules` permanece string, conforme o contrato existente. Incluído teste de integração desse contrato.
 
-Validação local: build Angular, tipos, formatação, 26 testes Vitest/TestBed, 12 execuções Playwright (desktop/celular com HTTP simulado) e `mvn -B verify` com 76 testes Java aprovados, incluindo integrações com serviços reais em containers. Revisão visual dos novos fluxos em desktop/celular e temas claro/escuro. Navegador com Spring real, teste humano de TOTP, leitores de tela e CI remota ainda pendentes; não confundir os testes HTTP simulados do navegador com integração completa. Publicação/hospedagem permanecem na etapa 6. Nenhum commit ou push realizado nesta entrega.
+Validação local: build Angular, tipos, formatação, 26 testes Vitest/TestBed, 12 execuções Playwright (desktop/celular com HTTP simulado) e `mvn -B verify` com 76 testes Java aprovados, incluindo integrações com serviços reais em containers. Revisão visual dos novos fluxos em desktop/celular e temas claro/escuro. À época dessa entrega, navegador com Spring real, teste humano de TOTP, leitores de tela e CI remota estavam pendentes. Na etapa 6 foi validada a jornada real automatizada e confirmada a CI do commit publicado pelo usuário. Leitor de tela e autenticador externo permanecem como aceite humano; hospedagem externa está fora do escopo. O usuário realizou o commit/push das etapas 4 e 5 posteriormente.
+
+## Entrega da etapa 6 — validação integrada e execução local
+
+O frontend passou a ser servido por Nginx no Compose, com build em múltiplos estágios, proxy `/api/` e fallback das rotas. A jornada real Playwright utiliza esse build estático, a API Spring e PostgreSQL/Redis/Kafka exclusivos de testes. O script `scripts/verify-frontend.sh` prepara e para o ambiente, sem remover volumes.
+
+A jornada cobre dois clientes, gerente habilitado/não habilitado e auditor; depósito/estorno, Pix e resposta perdida com retry idempotente, extratos/comprovantes, decisão antifraude, limites, agendamento cancelado e executado, TOTP/códigos de recuperação, expiração/renovação e logout. Confere valores e quantidade de operações no banco. Foram adicionados Axe e checagem TypeScript dos testes, além de foco no conteúdo após mudança de rota. Corrigido contraste dos botões no tema escuro.
+
+Os registros acima descrevem o histórico de cada entrega. A situação atual e as evidências estão em [validacao-frontend.md](validacao-frontend.md). A CI do commit `1d42cf8` foi consultada e terminou com sucesso; o novo job `frontend-real` será executado remotamente após publicar esta alteração. Nenhum commit/push feito nesta etapa. Hospedagem externa permanece fora do escopo.

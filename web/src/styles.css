@@ -33,7 +33,7 @@ a {
 button:focus-visible,
 a:focus-visible,
 input:focus-visible {
-  outline: 3px solid #759bff;
+  outline: 3px solid var(--blue);
   outline-offset: 4px;
 }
 h1,
@@ -71,9 +71,9 @@ p {
   border: 1px solid var(--line);
 }
 .primary {
-  background: var(--blue);
+  background: var(--button-blue);
   color: #fff;
-  border-color: var(--blue);
+  border-color: var(--button-blue);
 }
 .primary:hover {
   filter: brightness(1.1);
@@ -163,7 +163,7 @@ p {
 .finance-page textarea {
   width: 100%;
   padding: 12px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--control-line);
   border-radius: 8px;
   background: var(--surface);
   color: var(--ink);
@@ -270,6 +270,6 @@ fieldset:disabled {
 select:focus-visible,
 textarea:focus-visible,
 summary:focus-visible {
-  outline: 3px solid #759bff;
+  outline: 3px solid var(--blue);
   outline-offset: 4px;
 }

@@ -193,6 +193,7 @@ test('extrato, comprovante e Pix idempotente em análise', async ({ page }, info
   await expect(page.getByRole('region', { name: 'Resultado da transferência' })).toContainText(
     'Concluída',
   );
+  await expect(page.locator('.field-error')).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: info.outputPath('pix-concluido.png'), fullPage: true });
   expect(errors).toEqual([]);

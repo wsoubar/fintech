@@ -148,6 +148,7 @@ export class Pix {
       this.result.set(result);
       this.api.intent.set(null);
       this.model.set({ key: '', amount: '', description: '' });
+      this.fields().reset();
     } catch (error) {
       if (!this.session.authenticated() || this.api.intent()?.key !== intent.key) return;
       const uncertain =

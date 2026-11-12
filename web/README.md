@@ -40,17 +40,31 @@ npm run test:e2e
 
 Vitest/TestBed cobre renovação concorrente, falha/expiração de sessão, isolamento de credenciais, logout, permissões de navegação, ausência de retry de escrita em erro de rede e reconciliação de abertura. Os testes Playwright padrão usam respostas HTTP simuladas e verificam interações desktop/celular; não comprovam integração com banco ou API real.
 
-Com backend real disponível e isolado para testes, execute:
+Para a jornada integrada completa, a partir da raiz do repositório:
 
 ```sh
-FINTECH_E2E_REAL=1 npm run test:e2e:real
+cd web
+npm ci
+npx playwright install chromium
+cd ..
+bash scripts/verify-frontend.sh
 ```
 
-Esse teste cria um cliente e uma conta fictícia, lê os saldos e confirma logout. Os registros permanecem no banco: não execute contra produção. Não provisiona gerente, não faz depósitos nem valida transferências. A CI padrão executa somente a suíte simulada; a suíte real é opcional e separada.
+Requer Docker Compose com suporte a `!reset`/`!override`, Docker em execução, OpenSSL e curl. O script cria/inicia o projeto exclusivo `fintech-e2e-local`, constrói Spring e Angular/Nginx e executa a jornada no Chromium desktop e celular. Usa `18000` para o frontend e `18080` para a API; banco, Redis e Kafka não publicam portas nesse ambiente. Não execute contra produção. Outro nome exclusivo pode ser informado por `FINTECH_E2E_PROJECT=fintech-e2e-outro`.
 
-## Entrega estática
+O teste cria usuários e contas fictícias e provisiona os papéis administrativos no banco isolado. Valida depósito, estorno, Pix/reenvio idempotente após resposta perdida, extratos/comprovantes, antifraude, limites, execução/cancelamento de agendamentos, renovação de sessão, TOTP e auditoria. O vencimento do agendamento é adiantado no banco de testes para executar o job sem esperar a data futura. O cenário de expiração usa um JWT de teste assinado e expirado; o 401 e a renovação são processados pela API real. Não há respostas financeiras simuladas nessa suíte.
 
-`npm run build` gera `dist/web/browser`. Em publicação futura, o servidor deve encaminhar `/api/**` para Spring e oferecer `index.html` como fallback das rotas Angular. `ng serve` e seu proxy servem apenas ao desenvolvimento. Esta entrega não configura hospedagem nem altera a imagem Docker do backend.
+Ao terminar, o script para os containers e preserva volumes/registros para diagnóstico. As chaves geradas só vivem no processo; para reutilizar usuários com TOTP em execuções futuras, forneça as mesmas chaves externamente. A CI inclui `frontend-real`, separado da suíte de navegador com HTTP simulado. Traces de falha contêm somente usuários fictícios, mas podem incluir tokens e códigos desses usuários: trate os artefatos como dados temporários de teste.
+
+## Entrega estática e Compose
+
+Com as variáveis do backend configuradas conforme o README da raiz:
+
+```sh
+docker compose up -d --build
+```
+
+Abra http://localhost:8088. O serviço `web` constrói `dist/web/browser` e usa Nginx: `/api/` é encaminhado para `app:8080`, e rotas como `/pix` recebem `index.html` como fallback. O frontend e a API usam a mesma origem; nenhum segredo entra no bundle. A API continua disponível em `localhost:8080`. `ng serve` serve apenas ao desenvolvimento. Hospedagem externa e TLS dependem do ambiente escolhido e não foram configurados.
 
 ## Extrato e Pix interno
 
@@ -72,4 +86,4 @@ Gerente: depósitos fictícios, estorno integral de depósito e consulta conta/o
 
 Auditor: eventos por correlação e limite (1–100), conta/operação por UUID e limites somente em leitura. Não há lista global de clientes. Prometheus/Grafana continuam externos. Os novos horários são apresentados explicitamente em UTC; no agendamento o usuário informa o offset da data escolhida.
 
-Validação desta entrega: 26 testes unitários Angular e 12 execuções de navegador com API simulada; build/tipos/formatação aprovados. Suíte Java completa: 76 testes aprovados com `mvn -B verify`, incluindo integrações em containers. O teste opcional `real.spec.ts` ainda cobre somente a jornada inicial descrita acima; integração completa do navegador com Spring real permanece pendente.
+A validação integrada e suas limitações estão registradas em [docs/validacao-frontend.md](../docs/validacao-frontend.md). Axe verifica regras WCAG A/AA nos fluxos principais, nos dois temas e tamanhos; a suíte verifica também teclado, foco após navegação e ausência de rolagem horizontal. A avaliação humana com leitor de tela permanece um aceite manual, distinto das verificações automatizadas.

@@ -64,6 +64,11 @@ services:
         condition: service_healthy
       db:
         condition: service_healthy
+  web:
+    build: ./web
+    ports:
+      - "127.0.0.1:8088:80"
+    depends_on: [app]
   prometheus:
     image: prom/prometheus:v3.7.3
     profiles: [observability]

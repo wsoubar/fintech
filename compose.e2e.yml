@@ -1,0 +1,16 @@
+# Sobreposição exclusiva de testes: não publica portas do banco/Redis/Kafka.
+services:
+  db:
+    ports: !reset []
+  redis:
+    ports: !reset []
+  kafka:
+    ports: !reset []
+  app:
+    image: ${COMPOSE_PROJECT_NAME}-app:test
+    environment:
+      # Nunca herdar APP_DB_URL externo no teste.
+      DB_URL: jdbc:postgresql://db:5432/fintech
+    ports: !override ["127.0.0.1:18080:8080"]
+  web:
+    ports: !override ["127.0.0.1:18000:80"]

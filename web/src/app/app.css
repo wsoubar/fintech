@@ -3,12 +3,14 @@
 }
 .app {
   --blue: #2359d6;
+  --button-blue: #2359d6;
   --ink: #182c48;
   --muted: #64748b;
   --surface: #fff;
   --bg: #f7f9fc;
   --soft: #edf3ff;
   --line: #e0e7f0;
+  --control-line: #7d8da4;
   --error: #a32232;
   --error-bg: #fff3f3;
   min-height: 100vh;
@@ -19,19 +21,16 @@
 }
 .dark {
   --blue: #8bb2ff;
+  --button-blue: #3266d7;
   --ink: #e2eaf7;
   --muted: #a5b4ca;
   --surface: #182537;
   --bg: #101b2a;
   --soft: #21324b;
   --line: #33445b;
+  --control-line: #6f839f;
   --error: #ffb9c2;
   --error-bg: #392431;
-}
-.dark .primary {
-  background: #3266d7;
-  color: white;
-  border-color: #3266d7;
 }
 .header {
   height: 90px;
