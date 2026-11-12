@@ -1,0 +1,49 @@
+<section class="panel">
+  <h2>Consulta por identificador</h2>
+  <p class="hint">Não há catálogo global de clientes ou contas. Informe o UUID conhecido.</p>
+  <form (submit)="search(); $event.preventDefault()">
+    <fieldset [disabled]="busy()">
+      <label
+        >Consultar<select [formField]="fields.type">
+          <option value="account">Conta</option>
+          <option value="operation">Operação</option>
+        </select></label
+      ><label>Identificador UUID<input [formField]="fields.id" /></label>
+      @if (fields.id().touched() && fields.id().invalid()) {
+        <p class="field-error">Informe um identificador UUID válido.</p>
+      }
+      <button class="secondary" [disabled]="fields().invalid()">Consultar identificador</button>
+    </fieldset>
+  </form>
+  @if (error()) {
+    <p class="message error" role="alert">{{ error() }}</p>
+  }
+  @if (busy()) {
+    <p role="status">Consultando…</p>
+  }
+  @if (account(); as a) {
+    <dl>
+      <dt>Conta</dt>
+      <dd>{{ a.id }}</dd>
+      <dt>Situação</dt>
+      <dd>{{ a.status }}</dd>
+    </dl>
+  }
+  @if (receipt(); as r) {
+    <div class="receipt">
+      <h3>{{ kind(r.kind) }} · {{ money(r.amount) }}</h3>
+      <dl>
+        <dt>Operação</dt>
+        <dd>{{ r.id }}</dd>
+        <dt>Conta</dt>
+        <dd>{{ r.accountId }}</dd>
+        <dt>Destino</dt>
+        <dd>{{ r.destinationAccountId || '—' }}</dd>
+        <dt>Estorno de</dt>
+        <dd>{{ r.reversalOf || '—' }}</dd>
+        <dt>Data (UTC)</dt>
+        <dd>{{ r.createdAt | date: 'dd/MM/yyyy HH:mm:ss' : 'UTC' }}</dd>
+      </dl>
+    </div>
+  }
+</section>

@@ -37,6 +37,27 @@
               >Pix interno</a
             >
           }
+          @if (session.role() === 'CLIENTE') {
+            <a routerLink="/agendamentos" routerLinkActive="active" ariaCurrentWhenActive="page"
+              >Agendamentos</a
+            >
+          }
+          @if (session.role() === 'GERENTE') {
+            <a routerLink="/gerencia" routerLinkActive="active" ariaCurrentWhenActive="page"
+              >Gerência</a
+            >
+          }
+          @if (session.role() === 'AUDITOR') {
+            <a routerLink="/auditoria" routerLinkActive="active" ariaCurrentWhenActive="page"
+              >Auditoria</a
+            >
+          }
+          <a routerLink="/limites" routerLinkActive="active" ariaCurrentWhenActive="page"
+            >Limites</a
+          >
+          <a routerLink="/seguranca" routerLinkActive="active" ariaCurrentWhenActive="page"
+            >Segurança</a
+          >
         </nav>
         <div class="sidebar-note">
           <span aria-hidden="true">◇</span><strong>Aprender também<br />é investir.</strong>

@@ -1,6 +1,6 @@
 # Plano do frontend — Fintech
 
-Data: 12/11/2026. Situação: autenticação, conta, extrato/comprovantes e Pix interno implementados; integração com API real e etapas seguintes pendentes.
+Data: 12/11/2026. Situação: funcionalidades das etapas 1–5 implementadas; etapa 6 e aceite integrado do navegador com API real pendentes.
 
 ## Objetivo
 
@@ -20,7 +20,7 @@ Tema claro branco/cinza/azul e escuro grafite/azul, tipografia legível e espaç
 
 Cliente: Início, Extrato, Pix, Agendamentos, Limites e Segurança. Gerente: Depósitos, Limites e Análise de transferências. Auditor: Eventos, Consulta de conta/operação e Solicitações de limite, sempre sem ações de escrita.
 
-Valores em BRL; datas exibidas com indicação do fuso de negócio America/Sao_Paulo. Distinguir saldo contábil, reservado e disponível. Toda tela deve ter estados de carregamento, vazio, erro, acesso negado e sessão expirada.
+Valores em BRL; datas com fuso indicado. Nos novos fluxos, consultas e revisão mostram UTC, e agendamentos recebem offset explícito (padrão -03:00 para Brasília). Distinguir saldo contábil, reservado e disponível. Toda tela deve ter estados de carregamento, vazio, erro, acesso negado e sessão expirada.
 
 ## Etapas e critérios de aceite
 
@@ -89,9 +89,9 @@ Executar etapas 1–3 como primeiro marco demonstrável do cliente; seguir com 4
 
 ## Entrega inicial — implementação
 
-Criados cadastro, login com fator TOTP/recuperação opcional, logout, guard de sessão, renovação concorrente, abertura/consulta da própria conta e consulta dos três saldos. Incluídos temas claro/escuro e navegação responsiva. Gerente e auditor têm acesso autenticado com aviso de ferramentas futuras, sem controles financeiros ainda.
+Criados cadastro, login com fator TOTP/recuperação opcional, logout, guard de sessão, renovação concorrente, abertura/consulta da própria conta e consulta dos três saldos. Incluídos temas claro/escuro e navegação responsiva. As ferramentas de gerente e auditor foram adicionadas na entrega das etapas 4 e 5.
 
-As telas das etapas 2 e 3 foram implementadas na entrega seguinte; a validação integrada com backend real permanece pendente. As etapas 4 e 5 continuam pendentes. A CI passou a incluir verificações Angular e testes de navegador com API simulada; o resultado remoto dessa alteração depende de publicação futura. Consulte `web/README.md` para execução, limitações e testes integrados opcionais com a API real.
+As telas das etapas 2 e 3 foram implementadas na entrega seguinte; a validação integrada com backend real permanece pendente. As funcionalidades das etapas 4 e 5 foram implementadas na entrega descrita abaixo; o aceite integrado permanece pendente. A CI passou a incluir verificações Angular e testes de navegador com API simulada; o resultado remoto dessa alteração depende de publicação futura. Consulte `web/README.md` para execução, limitações e testes integrados opcionais com a API real.
 
 ## Entrega de extrato e Pix interno
 
@@ -100,3 +100,15 @@ Implementadas telas protegidas para CLIENTE: extrato paginado, filtros de movime
 Valores usam strings decimais e formatação sem perda de centavos. O mesmo corpo e UUID de idempotência são preservados em resultado incerto, inclusive durante navegação. Reenvio somente explícito, edição bloqueada enquanto houver incerteza e limpeza ao encerrar a sessão. Resultado AWAITING_REVIEW aparece como saldo reservado, com consulta manual do caso e distinção da operação liquidada. A memória não sobrevive a recarregamento.
 
 Testes unitários e de navegador cobrem paginação/filtros/comprovante, normalização monetária, resposta perdida, reenvio idempotente, clique duplicado, própria conta e transição de caso antifraude para operação. Os testes de navegador utilizam API simulada; integração real e CI remota desta alteração continuam pendentes.
+
+## Entrega das etapas 4 e 5 — agendamentos, segurança e perfis administrativos
+
+- Agendamentos: criação com consulta do destinatário e revisão, listagem até 100 itens, consulta por UUID, atualização manual e cancelamento de PENDING. A data local é combinada com offset UTC explícito (padrão -03:00), validada e enviada como instante ISO UTC; a revisão informa o instante UTC. Todos os estados, IDs de operação/caso e motivo de falha são apresentados. Não há reserva na criação. Falha ambígua bloqueia novas criações durante a sessão, inclusive ao navegar: a API não suporta retry idempotente. Consultas continuam disponíveis; o bloqueio não é removido por uma listagem parcial.
+- Limites: cliente solicita aumento e acompanha decisões; gerente consulta e decide com motivo obrigatório; auditor consulta sem ações de escrita. Até 100 registros. Os valores atuais não são retornados pela API de contas, portanto não são inferidos a partir de solicitações antigas. A API continua validando os limites vigentes. Falha ambígua de criação bloqueia novo envio nesta sessão; decisões com resultado incerto exigem atualizar a consulta.
+- Segurança: início TOTP com senha/fator atual, segredo para inclusão manual no autenticador, confirmação por seis dígitos e códigos de recuperação exibidos uma única vez, somente em memória. Guarda de rota evita perder códigos por navegação antes da confirmação do usuário. Após guardá-los, encerra sessão e exige login, pois a API revoga refresh tokens. Confirmação com resposta perdida não é repetida: orientar login com autenticador e reconfiguração para gerar novos códigos. Não há QR externo, persistência dos segredos, desativação ou redefinição por e-mail.
+- Gerente: consulta conta/operação por UUID; depósito fictício e estorno integral com revisão, chave de idempotência e corpo preservados durante navegação/reenvio explícito; consultas afetadas por decisões são atualizadas. Análise antifraude com motivo obrigatório, teto de 100 casos e tratamento específico de 403 para ausência de habilitação em `fraud_reviewers`. Aprovação diferencia caso e operação liquidada.
+- Auditor: eventos por correlação UUID e limite de 1–100, consultas de conta/operação por UUID e solicitações de limite em leitura. Guardas e menus por papel; autorização efetiva permanece no backend. Sem catálogo global de clientes.
+
+A listagem antifraude passou a retornar `amount` como string decimal para preservar centavos e grandes valores no JavaScript, alinhada aos demais recibos. `rules` permanece string, conforme o contrato existente. Incluído teste de integração desse contrato.
+
+Validação local: build Angular, tipos, formatação, 26 testes Vitest/TestBed, 12 execuções Playwright (desktop/celular com HTTP simulado) e `mvn -B verify` com 76 testes Java aprovados, incluindo integrações com serviços reais em containers. Revisão visual dos novos fluxos em desktop/celular e temas claro/escuro. Navegador com Spring real, teste humano de TOTP, leitores de tela e CI remota ainda pendentes; não confundir os testes HTTP simulados do navegador com integração completa. Publicação/hospedagem permanecem na etapa 6. Nenhum commit ou push realizado nesta entrega.

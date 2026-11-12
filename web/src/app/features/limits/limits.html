@@ -1,0 +1,116 @@
+<div class="finance-page">
+  <div class="page-heading">
+    <div>
+      <span class="eyebrow">CONTROLE DE TRANSFERÊNCIAS</span>
+      <h1>Limites</h1>
+      <p>Solicitações de aumento e acompanhamento das decisões.</p>
+    </div>
+    <button class="secondary" (click)="load()" [disabled]="busy()">Atualizar solicitações</button>
+  </div>
+  @if (error()) {
+    <p class="message error" role="alert">{{ error() }}</p>
+  }
+  @if (notice()) {
+    <p class="message" role="status">{{ notice() }}</p>
+  }
+  @if (session.role() === 'CLIENTE') {
+    <section class="panel">
+      <h2>Solicitar aumento</h2>
+      <p>
+        Não reduza nenhum dos limites atuais. A API verifica os valores vigentes; esta consulta não
+        retorna seus limites atuais.
+      </p>
+      @if (api.limitUncertain()) {
+        <p class="message error" role="alert">
+          Resultado não confirmado. Consulte as solicitações antes de tentar novamente. Novos envios
+          estão bloqueados nesta sessão.
+        </p>
+      }
+      <form (submit)="create(); $event.preventDefault()">
+        <fieldset [disabled]="busy() || api.limitSending() || api.limitUncertain()">
+          <label
+            >Por operação (R$)<input inputmode="decimal" [formField]="fields.perOperation"
+          /></label>
+          @if (fields.perOperation().touched() && fields.perOperation().invalid()) {
+            <p class="field-error">
+              Informe valor positivo com até duas casas, sem separador de milhar.
+            </p>
+          }
+          <label>Diário (R$)<input inputmode="decimal" [formField]="fields.daily" /></label>
+          @if (fields.daily().touched() && fields.daily().invalid()) {
+            <p class="field-error">
+              Informe valor positivo com até duas casas, sem separador de milhar.
+            </p>
+          }
+          <button class="primary" [disabled]="fields().invalid() || hasPending()">
+            Solicitar aumento
+          </button>
+        </fieldset>
+      </form>
+    </section>
+  }
+  <section class="panel">
+    <h2>Solicitações</h2>
+    <p class="hint">Até 100 registros mais recentes. Datas em UTC.</p>
+    @if (busy()) {
+      <p role="status">Consultando…</p>
+    }
+    @for (r of rows(); track r.id) {
+      <article class="record">
+        <h3>{{ state(r.status) }}</h3>
+        <dl>
+          <dt>Solicitação</dt>
+          <dd>{{ r.id }}</dd>
+          <dt>Conta</dt>
+          <dd>{{ r.accountId }}</dd>
+          <dt>Por operação / diário</dt>
+          <dd>{{ money(r.perOperation) }} / {{ money(r.daily) }}</dd>
+          <dt>Criada em</dt>
+          <dd>{{ r.createdAt | date: 'dd/MM/yyyy HH:mm' : 'UTC' }} UTC</dd>
+          @if (r.decidedAt) {
+            <dt>Decidida em</dt>
+            <dd>{{ r.decidedAt | date: 'dd/MM/yyyy HH:mm' : 'UTC' }} UTC</dd>
+            <dt>Responsável</dt>
+            <dd>{{ r.decidedBy }}</dd>
+            <dt>Motivo</dt>
+            <dd>{{ r.decisionReason }}</dd>
+          }
+        </dl>
+        @if (session.role() === 'GERENTE' && r.status === 'PENDING') {
+          <button
+            class="secondary"
+            (click)="select(r)"
+            [disabled]="busy() || api.limitDecisionBlocked()"
+          >
+            Analisar solicitação {{ r.id }}
+          </button>
+        }
+      </article>
+    }
+    @if (!busy() && !rows().length) {
+      <p>Nenhuma solicitação encontrada.</p>
+    }
+  </section>
+  @if (selected(); as r) {
+    <section class="panel receipt">
+      <h2>Decidir solicitação</h2>
+      <p>{{ r.id }} · {{ money(r.perOperation) }} / {{ money(r.daily) }}</p>
+      <label>Motivo da decisão<textarea [formField]="reasonForm.reason"></textarea></label>
+      <div class="actions">
+        <button
+          class="primary"
+          (click)="decide(true)"
+          [disabled]="busy() || reasonForm().invalid() || !reason().reason.trim()"
+        >
+          Aprovar limite</button
+        ><button
+          class="secondary"
+          (click)="decide(false)"
+          [disabled]="busy() || reasonForm().invalid() || !reason().reason.trim()"
+        >
+          Rejeitar limite
+        </button>
+      </div>
+    </section>
+  }
+</div>

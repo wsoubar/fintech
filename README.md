@@ -79,6 +79,6 @@ O Swagger não persiste a autorização entre sessões e não usa o validador ex
 
 ## Frontend Angular
 
-A primeira entrega está em [`web/`](web/README.md): cadastro, login com TOTP/código de recuperação opcional, sessão em memória com refresh rotativo, abertura/consulta de conta e saldos, com temas claro/escuro e layout responsivo. Também estão implementados extrato paginado, comprovantes e Pix interno com revisão, idempotência e consulta de casos antifraude. Agendamentos e ferramentas de gerente/auditor continuam no [plano do frontend](docs/plano-frontend.md).
+A primeira entrega está em [`web/`](web/README.md): cadastro, login com TOTP/código de recuperação opcional, sessão em memória com refresh rotativo, abertura/consulta de conta e saldos, com temas claro/escuro e layout responsivo. Também estão implementados extrato paginado, comprovantes e Pix interno com revisão, idempotência e consulta de casos antifraude. Também estão disponíveis agendamentos, solicitações de limite, ativação TOTP e ferramentas de gerente/auditor. O [plano do frontend](docs/plano-frontend.md) registra o escopo entregue e a validação integrada ainda pendente.
 
 Com o backend em `localhost:8080`, execute `cd web`, `npm ci` e `npm start`. Abra `http://localhost:4200`. O proxy de desenvolvimento encaminha `/api` à API; o frontend não precisa de segredos. Recarregar a página encerra a sessão local e exige novo login.

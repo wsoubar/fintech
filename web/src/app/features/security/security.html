@@ -1,0 +1,91 @@
+<div class="finance-page">
+  <div class="page-heading">
+    <div>
+      <span class="eyebrow">PROTEJA SEU ACESSO</span>
+      <h1>Segurança</h1>
+      <p>Autenticação em duas etapas com aplicativo TOTP.</p>
+    </div>
+  </div>
+  @if (error()) {
+    <p class="message error" role="alert">{{ error() }}</p>
+  }
+  <section class="panel">
+    <h2>Configurar autenticador</h2>
+    <p>
+      Para substituir uma configuração ativa, informe também o fator atual. A configuração expira em
+      10 minutos. Não há consulta de estado TOTP nem recuperação por e-mail nesta API.
+    </p>
+    @if (codes().length) {
+      <div class="receipt" role="status">
+        <h2>TOTP ativado</h2>
+        <p>
+          Guarde estes códigos em local seguro agora. Cada código pode ser usado uma única vez. Eles
+          não serão exibidos novamente. Não são salvos neste navegador.
+        </p>
+        <ul class="recovery-codes">
+          @for (code of codes(); track code) {
+            <li>
+              <code>{{ code }}</code>
+            </li>
+          }
+        </ul>
+        <p>
+          A ativação revogou os refresh tokens. Após guardar os códigos, entre novamente. Use um
+          código TOTP novo, pois o código da confirmação já foi utilizado.
+        </p>
+        <button class="primary" (click)="finish()">Guardei os códigos; entrar novamente</button>
+      </div>
+    } @else if (lost()) {
+      <button class="primary" (click)="finish()">Entrar novamente com o autenticador</button>
+    } @else if (setup(); as s) {
+      <div class="receipt">
+        <h3>Adicione ao aplicativo autenticador</h3>
+        <p>Insira manualmente este segredo no aplicativo (6 dígitos, período de 30 segundos).</p>
+        <code class="secret">{{ s.secret }}</code>
+        <details>
+          <summary>URI para configuração manual</summary>
+          <p class="secret">{{ s.uri }}</p>
+        </details>
+        <form (submit)="confirm(); $event.preventDefault()">
+          <fieldset [disabled]="busy()">
+            <label
+              >Código do aplicativo<input
+                inputmode="numeric"
+                autocomplete="one-time-code"
+                [formField]="confirmForm.code"
+            /></label>
+            @if (confirmForm.code().touched() && confirmForm.code().invalid()) {
+              <p class="field-error">Informe os seis dígitos do aplicativo autenticador.</p>
+            }
+            <button class="primary" [disabled]="confirmForm().invalid()">Confirmar ativação</button>
+          </fieldset>
+        </form>
+      </div>
+    } @else {
+      <form (submit)="start(); $event.preventDefault()">
+        <fieldset [disabled]="busy()">
+          <label
+            >Senha atual<input
+              [type]="showPassword() ? 'text' : 'password'"
+              autocomplete="current-password"
+              [formField]="fields.password" /></label
+          ><button
+            type="button"
+            class="text-button"
+            (click)="showPassword.set(!showPassword())"
+            [attr.aria-pressed]="showPassword()"
+          >
+            {{ showPassword() ? 'Ocultar senha' : 'Mostrar senha' }}</button
+          ><label
+            >Fator atual (se TOTP já estiver ativo)<input
+              autocomplete="one-time-code"
+              [formField]="fields.factor" /></label
+          ><button class="primary" [disabled]="fields().invalid()">Iniciar configuração</button>
+        </fieldset>
+      </form>
+    }
+    @if (busy()) {
+      <p role="status">Processando configuração…</p>
+    }
+  </section>
+</div>

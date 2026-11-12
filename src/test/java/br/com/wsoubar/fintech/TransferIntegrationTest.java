@@ -616,7 +616,12 @@ class TransferIntegrationTest {
         assertStatus(decision(id,true,token(user("AUDITOR"),"AUDITOR")),403);
         assertStatus(request("GET","/api/v1/transfers/"+id,null,stranger.token(),null),404);
         allowReview();
-        assertStatus(request("GET","/api/v1/admin/fraud-cases",null,managerToken,null),200);
+        var cases=request("GET","/api/v1/admin/fraud-cases",null,managerToken,null);
+        assertStatus(cases,200);
+        var listed=json.readTree(cases.body()).get(0);
+        assertThat(listed.path("amount").isString()).isTrue();
+        assertThat(new BigDecimal(listed.path("amount").asString())).isPositive();
+        assertThat(listed.path("rules").isString()).isTrue();
         assertStatus(request("POST","/api/v1/admin/fraud-cases/"+id+"/decision",Map.of("approve",true,"reason"," "),managerToken,null),400);
         jdbc.update("update app_users set status='BLOCKED' where id=?",manager);
         assertStatus(decision(id,true,managerToken),403);

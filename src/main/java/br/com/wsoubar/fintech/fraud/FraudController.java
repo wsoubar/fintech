@@ -32,7 +32,7 @@ public class FraudController {
             where u.id=? and u.role='GERENTE' and u.status='ACTIVE')
             """,Boolean.class,actor))) throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Permissão de análise de fraude exigida");
         return jdbc.queryForList("""
-            select id,source_account_id,destination_account_id,amount,rules,status,created_at,expires_at,
+            select id,source_account_id,destination_account_id,cast(amount as text) as amount,rules,status,created_at,expires_at,
                    operation_id,decided_by,decided_at,decision_reason
             from fraud_cases order by created_at desc,id desc limit 100
             """);

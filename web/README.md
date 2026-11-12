@@ -25,7 +25,7 @@ Abra http://localhost:4200. O backend Spring precisa estar em http://127.0.0.1:8
 - Reenvio explícito com mesmo corpo e Idempotency-Key após resultado incerto; consulta manual de transferência/caso antifraude e distinção entre reserva e liquidação.
 - Erros, carregamento, conta ainda não aberta, reconciliação após resposta perdida na abertura e temas claro/escuro responsivos.
 
-A abertura não é repetida automaticamente após falha de rede. O frontend consulta a conta antes de permitir uma nova tentativa. Sessão persistente, agendamentos, ativação de MFA e ferramentas administrativas ficam para próximas etapas. O campo MFA atual serve para entrar com um fator já habilitado pela API.
+A abertura não é repetida automaticamente após falha de rede. O frontend consulta a conta antes de permitir uma nova tentativa. Sessão persistente continua fora desta entrega. Agendamentos, limites, ativação TOTP, gerência e auditoria estão disponíveis conforme o papel da sessão.
 
 ## Verificar
 
@@ -61,3 +61,15 @@ A API possui apenas criação/listagem de chave aleatória, sem exclusão nem no
 Uma transferência com resposta incerta mantém sua intenção e chave de idempotência em memória durante a navegação. O reenvio é explícito e preserva os dados; edição fica bloqueada até resolução. Não recarregue a página nesse estado: a memória é perdida. Ao sair ou expirar a sessão, os dados financeiros em memória são limpos.
 
 AWAITING_REVIEW significa reserva para análise, sem liquidação. Guarde o identificador do caso e use a consulta manual; a aprovação pode retornar outro identificador, agora da operação. O último resultado é preservado durante a navegação da sessão. Não há polling automático.
+
+## Agendamentos, limites, TOTP e administração
+
+Cliente: menu Agendamentos para criar/revisar/listar/consultar/cancelar; Limites para solicitar aumento e acompanhar decisões. Os agendamentos usam data/hora com offset explícito, padrão `-03:00` (Brasília), convertida para UTC e apresentada na revisão. Nenhum saldo é reservado na criação. Listas de agendamentos e limites têm teto de 100 registros. Sem idempotência de criação na API: resposta perdida bloqueia nova criação durante a sessão; consultar a lista e o ID conhecido, sem reenvio automático. Recarregar perde essa proteção. Limites atuais não são expostos pela API; o backend valida cada pedido.
+
+Segurança (todos os papéis): TOTP com inclusão manual do segredo no autenticador, confirmação e exibição única dos códigos de recuperação, sem armazenamento persistente. A navegação fica bloqueada enquanto os códigos aguardam confirmação de guarda. Depois, a sessão é encerrada para novo login: refresh tokens foram revogados. Não reutilize imediatamente o código TOTP da confirmação. Se a resposta da confirmação se perder, não repetir: autenticar com o aplicativo e reconfigurar para obter novos códigos. A chave e a URI são locais à tela e não usam serviço externo de QR.
+
+Gerente: depósitos fictícios, estorno integral de depósito e consulta conta/operação por ID; limites com decisão e motivo; análise antifraude exige adicionalmente `fraud_reviewers`. Depósito/estorno conservam revisão, corpo e UUID de idempotência em memória durante navegação e reenvio explícito após resultado incerto. O resultado inclui comprovante; consulte também conta/operação. Decisões com resultado incerto exigem nova consulta. A listagem antifraude retorna `amount` em string decimal e `rules` em string.
+
+Auditor: eventos por correlação e limite (1–100), conta/operação por UUID e limites somente em leitura. Não há lista global de clientes. Prometheus/Grafana continuam externos. Os novos horários são apresentados explicitamente em UTC; no agendamento o usuário informa o offset da data escolhida.
+
+Validação desta entrega: 26 testes unitários Angular e 12 execuções de navegador com API simulada; build/tipos/formatação aprovados. Suíte Java completa: 76 testes aprovados com `mvn -B verify`, incluindo integrações em containers. O teste opcional `real.spec.ts` ainda cobre somente a jornada inicial descrita acima; integração completa do navegador com Spring real permanece pendente.

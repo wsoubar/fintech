@@ -1,0 +1,60 @@
+<div class="finance-page">
+  <div class="page-heading">
+    <div>
+      <span class="eyebrow">ACESSO AUDITOR · SOMENTE LEITURA</span>
+      <h1>Auditoria</h1>
+      <p>Eventos por correlação e consultas por identificador.</p>
+    </div>
+  </div>
+  <section class="panel">
+    <h2>Eventos de auditoria</h2>
+    <form (submit)="search(); $event.preventDefault()">
+      <fieldset [disabled]="busy()">
+        <label>Correlação UUID (opcional)<input [formField]="fields.correlation" /></label>
+        @if (fields.correlation().touched() && fields.correlation().invalid()) {
+          <p class="field-error">Informe uma correlação UUID válida ou deixe em branco.</p>
+        }
+        <label
+          >Limite de resultados (1 a 100)<input inputmode="numeric" [formField]="fields.limit"
+        /></label>
+        @if (fields.limit().touched() && fields.limit().invalid()) {
+          <p class="field-error">Informe um número inteiro entre 1 e 100.</p>
+        }
+        <button class="primary" [disabled]="fields().invalid()">Consultar eventos</button>
+      </fieldset>
+    </form>
+    <p class="hint">
+      Recorte dos eventos mais recentes, limitado a 100 resultados. Não há paginação histórica.
+      Datas em UTC.
+    </p>
+    @if (error()) {
+      <p class="message error" role="alert">{{ error() }}</p>
+    }
+    @if (busy()) {
+      <p role="status">Consultando eventos…</p>
+    }
+    @for (r of rows(); track r.id) {
+      <article class="record">
+        <h3>{{ r.action }} · {{ r.result }}</h3>
+        <dl>
+          <dt>Evento</dt>
+          <dd>{{ r.id }}</dd>
+          <dt>Data (UTC)</dt>
+          <dd>{{ r.occurred_at | date: 'dd/MM/yyyy HH:mm:ss' : 'UTC' }}</dd>
+          <dt>Ator</dt>
+          <dd>{{ r.actor_id || '—' }}</dd>
+          <dt>Recurso / identificador</dt>
+          <dd>{{ r.resource }} / {{ r.resource_id || '—' }}</dd>
+          <dt>Correlação</dt>
+          <dd>{{ r.correlation_id }}</dd>
+          <dt>Origem</dt>
+          <dd>{{ r.origin }}</dd>
+        </dl>
+      </article>
+    }
+    @if (loaded() && !busy() && !rows().length) {
+      <p>Nenhum evento encontrado neste recorte.</p>
+    }
+  </section>
+  <app-inquiry />
+</div>

@@ -1,0 +1,185 @@
+<div class="finance-page">
+  <div class="page-heading">
+    <div>
+      <span class="eyebrow">ACESSO GERENTE</span>
+      <h1>Gerência</h1>
+      <p>Operações com valores fictícios e análise de transferências internas.</p>
+    </div>
+  </div>
+  @if (error()) {
+    <p class="message error" role="alert">{{ error() }}</p>
+  }
+  @if (notice()) {
+    <p class="message" role="status">{{ notice() }}</p>
+  }
+  <div class="finance-grid">
+    <section class="panel">
+      <h2>Depósito e estorno</h2>
+      @if (api.managerIntent(); as i) {
+        <div class="receipt">
+          <h3>Revisar {{ i.body.amount ? 'depósito fictício' : 'estorno integral' }}</h3>
+          <dl>
+            <dt>Conta</dt>
+            <dd>{{ i.review.accountId }}</dd>
+            <dt>Valor</dt>
+            <dd>{{ money(i.review.amount) }}</dd>
+            @if (i.review.originalId) {
+              <dt>Depósito original</dt>
+              <dd>{{ i.review.originalId }}</dd>
+            }
+            <dt>Motivo</dt>
+            <dd>{{ i.body.reason }}</dd>
+          </dl>
+          @if (i.uncertain) {
+            <p class="message error" role="alert">
+              Resultado incerto. Reenvie somente esta mesma intenção: corpo e chave de idempotência
+              serão preservados. Não recarregue nem inicie outra operação antes de conferir.
+            </p>
+          }
+          <div class="actions">
+            <button class="primary" (click)="confirm()" [disabled]="api.managerSending()">
+              {{ i.uncertain ? 'Reenviar mesma operação' : 'Confirmar operação' }}</button><button
+              class="secondary"
+              (click)="edit()"
+              [disabled]="api.managerSending() || i.uncertain"
+            >
+              Editar operação
+            </button>
+          </div>
+        </div>
+      } @else {
+        <form (submit)="review(); $event.preventDefault()">
+          <fieldset [disabled]="busy() || api.managerSending()">
+            <label
+              >Operação<select [formField]="fields.type">
+                <option value="deposit">Depósito fictício</option>
+                <option value="reversal">Estorno integral de depósito</option>
+              </select></label
+            ><label
+              >{{
+                model().type === 'deposit' ? 'Conta de destino (UUID)' : 'Depósito original (UUID)'
+              }}<input [formField]="fields.id"
+            /></label>
+            @if (fields.id().touched() && fields.id().invalid()) {
+              <p class="field-error">Informe um identificador UUID válido.</p>
+            }
+
+            @if (model().type === 'deposit') {
+              <label>Valor em reais<input inputmode="decimal" [formField]="fields.amount" /></label>
+            }
+            <label>Motivo da operação<textarea [formField]="fields.reason"></textarea></label>
+            @if (fields.reason().touched() && fields.reason().invalid()) {
+              <p class="field-error">Motivo obrigatório, limitado a 500 caracteres.</p>
+            }
+            <button class="primary" [disabled]="fields().invalid()">Revisar operação</button>
+          </fieldset>
+        </form>
+      }
+      @if (api.managerResult(); as r) {
+        <div class="receipt" role="status">
+          <h3>{{ kind(r.kind) }} registrado</h3>
+          <dl>
+            <dt>Operação</dt>
+            <dd>{{ r.id }}</dd>
+            <dt>Conta</dt>
+            <dd>{{ r.accountId }}</dd>
+            <dt>Valor</dt>
+            <dd>{{ money(r.amount) }}</dd>
+            @if (r.reversalOf) {
+              <dt>Estorno de</dt>
+              <dd>{{ r.reversalOf }}</dd>
+            }
+          </dl>
+        </div>
+      }
+    </section>
+    <app-inquiry />
+  </div>
+  <section class="panel">
+    <div class="page-heading">
+      <div>
+        <h2>Análise antifraude</h2>
+        <p class="hint">
+          Até 100 casos mais recentes. Datas em UTC. Exige habilitação em fraud_reviewers.
+        </p>
+      </div>
+      <button class="secondary" (click)="loadFraud()" [disabled]="fraudBusy()">
+        Consultar casos
+      </button>
+    </div>
+    @if (fraudError()) {
+      <p class="message error" role="alert">{{ fraudError() }}</p>
+    }
+    @if (fraudBusy()) {
+      <p role="status">Consultando casos…</p>
+    }
+    @for (r of fraud(); track r.id) {
+      <article class="record">
+        <h3>{{ state(r.status) }} · {{ money(r.amount) }}</h3>
+        <dl>
+          <dt>Caso</dt>
+          <dd>{{ r.id }}</dd>
+          <dt>Origem / destino</dt>
+          <dd>{{ r.source_account_id }} / {{ r.destination_account_id }}</dd>
+          <dt>Regras</dt>
+          <dd>{{ r.rules }}</dd>
+          <dt>Expira em (UTC)</dt>
+          <dd>{{ r.expires_at | date: 'dd/MM/yyyy HH:mm' : 'UTC' }}</dd>
+          @if (r.operation_id) {
+            <dt>Operação liquidada</dt>
+            <dd>{{ r.operation_id }}</dd>
+          }
+          @if (r.decision_reason) {
+            <dt>Motivo</dt>
+            <dd>{{ r.decision_reason }}</dd>
+          }
+        </dl>
+        @if (r.status === 'PENDING') {
+          <button
+            class="secondary"
+            (click)="select(r)"
+            [disabled]="fraudBusy() || api.fraudDecisionBlocked()"
+          >
+            Analisar caso {{ r.id }}
+          </button>
+        }
+      </article>
+    }
+    @if (!fraudBusy() && !fraud().length && !fraudError()) {
+      <p>Consulte os casos para carregar a lista; ela pode estar vazia.</p>
+    }
+    @if (selected(); as r) {
+      <div class="receipt">
+        <h3>Decidir caso {{ r.id }}</h3>
+        <p>
+          {{ money(r.amount) }}. Aprovar tenta liquidar e revalida saldo e limites. Rejeitar libera
+          a reserva.
+        </p>
+        <label>Motivo da análise<textarea [formField]="reasonForm.reason"></textarea></label>
+        <div class="actions">
+          <button
+            class="primary"
+            (click)="decide(true)"
+            [disabled]="fraudBusy() || reasonForm().invalid() || !reason().reason.trim()"
+          >
+            Aprovar transferência</button
+          ><button
+            class="secondary"
+            (click)="decide(false)"
+            [disabled]="fraudBusy() || reasonForm().invalid() || !reason().reason.trim()"
+          >
+            Rejeitar transferência
+          </button>
+        </div>
+      </div>
+    }
+    @if (decision(); as d) {
+      <div class="message" role="status">
+        <strong>Resultado: {{ state(d.status) }}</strong>
+        <p>
+          Identificador retornado: {{ d.id }}. Após aprovação, este é o ID da operação liquidada.
+        </p>
+      </div>
+    }
+  </section>
+</div>

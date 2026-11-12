@@ -1,0 +1,152 @@
+<div class="finance-page">
+  <div class="page-heading">
+    <div>
+      <span class="eyebrow">PLANEJE SEUS ENVÍOS</span>
+      <h1>Agendamentos</h1>
+      <p>Pix interno futuro, sem reserva de saldo na criação.</p>
+    </div>
+    <button class="secondary" (click)="load()" [disabled]="busy()">Atualizar agendamentos</button>
+  </div>
+  @if (error()) {
+    <p role="alert" class="message error">{{ error() }}</p>
+  }
+  @if (notice()) {
+    <p role="status" class="message">{{ notice() }}</p>
+  }
+  @if (api.scheduleUncertain()) {
+    <section class="message error" role="alert">
+      <strong>Resultado da criação não confirmado.</strong>
+      <p>
+        Não repita o envio. Consulte a lista e o identificador do agendamento antes de criar outro.
+        Esta criação não é idempotente. O bloqueio permanece durante esta sessão; recarregar perde
+        essa proteção.
+      </p>
+    </section>
+  }
+  <div class="finance-grid">
+    <section class="panel">
+      <h2>Novo agendamento</h2>
+      @if (review(); as r) {
+        <dl>
+          <dt>Conta de destino</dt>
+          <dd>{{ r.accountId }}</dd>
+          <dt>Chave</dt>
+          <dd>{{ r.destinationKey }}</dd>
+          <dt>Valor</dt>
+          <dd>{{ money(r.amount) }}</dd>
+          <dt>Execução (UTC)</dt>
+          <dd>{{ r.dueAt | date: 'dd/MM/yyyy HH:mm' : 'UTC' }}</dd>
+          <dt>Descrição</dt>
+          <dd>{{ r.description || 'Sem descrição' }}</dd>
+        </dl>
+        <p>Nenhum saldo é reservado agora. Saldo e limites serão verificados na execução.</p>
+        <div class="actions">
+          <button
+            class="primary"
+            (click)="create()"
+            [disabled]="api.scheduleSending() || api.scheduleUncertain()"
+          >
+            Confirmar agendamento</button
+          ><button class="secondary" (click)="review.set(null)" [disabled]="api.scheduleSending()">
+            Editar
+          </button>
+        </div>
+      } @else {
+        <form (submit)="prepare(); $event.preventDefault()">
+          <fieldset [disabled]="busy() || api.scheduleSending() || api.scheduleUncertain()">
+            <label>Chave de destino<input [formField]="fields.key" /></label>
+            @if (fields.key().touched() && fields.key().invalid()) {
+              <p class="field-error">Informe uma chave aleatória UUID válida.</p>
+            }
+            <label>Valor em reais<input inputmode="decimal" [formField]="fields.amount" /></label>
+            @if (fields.amount().touched() && fields.amount().invalid()) {
+              <p class="field-error">
+                Informe valor positivo, sem milhar e com até duas casas decimais.
+              </p>
+            }
+            <label>Descrição<textarea [formField]="fields.description"></textarea></label>
+            @if (fields.description().touched() && fields.description().invalid()) {
+              <p class="field-error">Descrição limitada a 500 caracteres.</p>
+            }
+            <label>Data e hora<input type="datetime-local" [formField]="fields.local" /></label
+            ><label>Fuso horário (UTC)<input [formField]="fields.offset" /></label>
+            <p class="hint">
+              Use -03:00 para horário de Brasília. Em outro fuso, informe o offset da data
+              escolhida. A revisão mostra o instante em UTC.
+            </p>
+            <button class="primary" [disabled]="fields().invalid()">Revisar agendamento</button>
+          </fieldset>
+        </form>
+      }
+    </section>
+    <section class="panel">
+      <h2>Seus agendamentos</h2>
+      <p class="hint">
+        Até 100 registros, ordenados pela data de execução. Horários abaixo em UTC.
+      </p>
+      @if (busy()) {
+        <p role="status">Consultando…</p>
+      }
+      @for (r of rows(); track r.id) {
+        <article class="record">
+          <strong>{{ money(r.amount) }} · {{ state(r.status) }}</strong>
+          <p>{{ r.dueAt | date: 'dd/MM/yyyy HH:mm' : 'UTC' }} UTC</p>
+          <button class="secondary" (click)="inspect(r.id)" [disabled]="busy()">
+            Consultar agendamento {{ r.id }}
+          </button>
+        </article>
+      }
+      @if (!busy() && !rows().length) {
+        <p>Nenhum agendamento encontrado.</p>
+      }
+      <form (submit)="inspect(lookup().id); $event.preventDefault()">
+        <label>Identificador do agendamento<input [formField]="lookupForm.id" /></label
+        ><button class="secondary" [disabled]="busy() || lookupForm().invalid()">
+          Consultar por ID
+        </button>
+      </form>
+    </section>
+  </div>
+  @if (selected(); as r) {
+    <section class="panel receipt" aria-label="Detalhe do agendamento">
+      <h2>{{ state(r.status) }}</h2>
+      <dl>
+        <dt>Identificador</dt>
+        <dd>{{ r.id }}</dd>
+        <dt>Chave de destino</dt>
+        <dd>{{ r.destinationKey }}</dd>
+        <dt>Valor</dt>
+        <dd>{{ money(r.amount) }}</dd>
+        <dt>Execução (UTC)</dt>
+        <dd>{{ r.dueAt | date: 'dd/MM/yyyy HH:mm' : 'UTC' }}</dd>
+        <dt>Descrição</dt>
+        <dd>{{ r.description }}</dd>
+        @if (r.operationId) {
+          <dt>Operação</dt>
+          <dd>{{ r.operationId }}</dd>
+        }
+        @if (r.fraudCaseId) {
+          <dt>Caso antifraude</dt>
+          <dd>{{ r.fraudCaseId }}</dd>
+        }
+        @if (r.failure) {
+          <dt>Motivo da falha</dt>
+          <dd>{{ r.failure }}</dd>
+        }
+      </dl>
+      @if (r.status === 'REVIEW') {
+        <p>Em análise: a transferência ainda não foi liquidada.</p>
+      }
+      <div class="actions">
+        <button class="secondary" (click)="inspect(r.id)" [disabled]="busy()">
+          Atualizar situação
+        </button>
+        @if (r.status === 'PENDING') {
+          <button class="secondary" (click)="cancel(r.id)" [disabled]="busy()">
+            Cancelar agendamento
+          </button>
+        }
+      </div>
+    </section>
+  }
+</div>
