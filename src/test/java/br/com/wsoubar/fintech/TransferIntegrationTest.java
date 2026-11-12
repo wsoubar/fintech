@@ -37,9 +37,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Timeout(60)
 class TransferIntegrationTest {
     static final PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:17-alpine");
-    static { postgres.start(); }
+    static final org.testcontainers.kafka.KafkaContainer kafka =
+        new org.testcontainers.kafka.KafkaContainer("apache/kafka:4.1.1");
+    static { postgres.start(); kafka.start(); }
     @DynamicPropertySource
     static void database(DynamicPropertyRegistry registry) {
+        registry.add("app.kafka.bootstrap",kafka::getBootstrapServers);
         registry.add("spring.datasource.url",postgres::getJdbcUrl);
         registry.add("spring.datasource.username",postgres::getUsername);
         registry.add("spring.datasource.password",postgres::getPassword);
@@ -359,5 +362,171 @@ class TransferIntegrationTest {
             assertThat(balance(b)).isEqualByComparingTo("0");
         } finally {removeCreditFailure();}
         assertStatus(transfer(a,b,"20",key),201);
+    }
+
+    @Autowired br.com.wsoubar.fintech.scheduling.ScheduleService schedules;
+    @Autowired br.com.wsoubar.fintech.events.EventDelivery events;
+
+    UUID schedule(Client a, Client b, String amount) {
+        var v=schedules.create(a.user(),new br.com.wsoubar.fintech.transfers.PixKey(b.key()),
+            Money.parse(amount),"Agendado",Instant.now().plusSeconds(3600));
+        jdbc.update("update transfer_schedules set due_at=clock_timestamp()-interval '1 second' where id=?",v.id());
+        return v.id();
+    }
+    @RepeatedTest(3)
+    void workersAndRestartExecuteOccurrenceOnlyOnce() throws Exception {
+        Client a=client("100"),b=client("0");
+        UUID id=schedule(a,b,"30");
+        together(() -> new Result(schedules.runOne()?200:204,""),
+                 () -> new Result(schedules.runOne()?200:204,""));
+        assertThat(schedules.get(a.user(),id).status()).isEqualTo("COMPLETED");
+        assertThat(schedules.runOne()).isFalse();
+        assertThat(transfers(a)).isEqualTo(1);
+        assertThat(balance(a)).isEqualByComparingTo("70");
+        assertThat(jdbc.queryForObject("select count(*) from event_outbox where operation_id=?",
+            Integer.class,schedules.get(a.user(),id).operationId())).isEqualTo(1);
+    }
+    @RepeatedTest(3)
+    void cancellationAndExecutionHaveOneWinner() throws Exception {
+        Client a=client("100"),b=client("0");
+        UUID id=schedule(a,b,"30");
+        together(() -> {schedules.runOne();return new Result(200,"");},
+            () -> {
+                try {schedules.cancel(a.user(),id);return new Result(200,"");}
+                catch(org.springframework.web.server.ResponseStatusException ex) {
+                    return new Result(ex.getStatusCode().value(),"");
+                }
+            });
+        String state=schedules.get(a.user(),id).status();
+        assertThat(state).isIn("CANCELLED","COMPLETED");
+        assertThat(transfers(a)).isEqualTo(state.equals("CANCELLED")?0:1);
+    }
+    @Test
+    void insufficientFundsFailsWithoutOutboxAndTechnicalFailureRollsBack() throws Exception {
+        Client a=client("10"),b=client("0");
+        UUID id=schedule(a,b,"30");
+        schedules.runOne();
+        assertThat(schedules.get(a.user(),id).status()).isEqualTo("FAILED");
+        assertThat(transfers(a)).isZero();
+        UUID second=schedule(a,b,"5");
+        installCreditFailure(b,"23514",1);
+        try {org.assertj.core.api.Assertions.assertThatThrownBy(schedules::runOne).isInstanceOf(RuntimeException.class);}
+        finally {removeCreditFailure();}
+        assertThat(schedules.get(a.user(),second).status()).isEqualTo("PENDING");
+        assertThat(transfers(a)).isZero();
+        schedules.runOne();
+        assertThat(schedules.get(a.user(),second).status()).isEqualTo("COMPLETED");
+    }
+    @Test
+    void scheduleHttpOwnershipFutureOffsetAndCancellation() throws Exception {
+        Client a=client("100"),b=client("0");
+        String due="2027-01-15T10:00:00-03:00";
+        Result created=request("POST","/api/v1/schedules",Map.of("destinationKey",b.key(),"amount","10",
+            "dueAt",due),a.token(),null);
+        assertStatus(created,201);
+        UUID id=operation(created);
+        assertThat(schedules.get(a.user(),id).dueAt()).isEqualTo(java.time.OffsetDateTime.parse(due).toInstant());
+        assertStatus(request("GET","/api/v1/schedules/"+id,null,b.token(),null),404);
+        assertStatus(request("POST","/api/v1/schedules/"+id+"/cancel",null,b.token(),null),404);
+        assertStatus(request("POST","/api/v1/schedules/"+id+"/cancel",null,a.token(),null),200);
+        assertStatus(request("POST","/api/v1/schedules/"+id+"/cancel",null,a.token(),null),200);
+        assertStatus(request("GET","/api/v1/schedules",null,managerToken,null),403);
+        assertStatus(request("POST","/api/v1/schedules",Map.of("destinationKey",b.key(),"amount","10",
+            "dueAt","2020-01-01T00:00:00Z"),a.token(),null),400);
+        assertThat(java.time.OffsetDateTime.parse("2018-11-04T01:30:00-02:00").toInstant())
+            .isEqualTo(Instant.parse("2018-11-04T03:30:00Z"));
+    }
+    @Test
+    void brokerOutageRetryAndDuplicatePublicationDoNotDuplicateEffects() throws Exception {
+        Client a=client("100"),b=client("0");
+        UUID id=schedule(a,b,"20");
+        schedules.runOne();
+        UUID operation=schedules.get(a.user(),id).operationId();
+        UUID event=jdbc.queryForObject("select id from event_outbox where operation_id=?",UUID.class,operation);
+        // Um produtor apontando para broker indisponível preserva a outbox.
+        try(var unavailable=new br.com.wsoubar.fintech.events.EventDelivery(jdbc,
+            new org.springframework.jdbc.support.JdbcTransactionManager(jdbc.getDataSource()),"localhost:1")) {
+            unavailable.publishOne();
+        }
+        assertThat(jdbc.queryForObject("select count(*) from event_outbox where published_at is null",Integer.class)).isPositive();
+        jdbc.update("update event_outbox set next_attempt_at=clock_timestamp() where published_at is null");
+        for(int i=0;i<200 && jdbc.queryForObject("select count(*) from event_outbox where published_at is null",Integer.class)>0;i++)
+            events.publishOne();
+        assertThat(jdbc.queryForObject("select published_at is not null from event_outbox where id=?",Boolean.class,event)).isTrue();
+        // Simula queda após ACK do Kafka e antes do commit do marcador de publicação.
+        jdbc.update("update event_outbox set published_at=null where id=?",event);
+        events.publishOne();
+        long deadline=System.nanoTime()+Duration.ofSeconds(30).toNanos();
+        while(System.nanoTime()<deadline &&
+            jdbc.queryForObject("select count(*) from consumed_events where event_id=?",Integer.class,event)==0)
+            events.consume();
+        for(int i=0;i<10;i++) events.consume();
+        assertThat(jdbc.queryForObject("select count(*) from consumed_events where event_id=?",Integer.class,event)).isEqualTo(1);
+        assertThat(transfers(a)).isEqualTo(1);
+        assertThat(balance(a)).isEqualByComparingTo("80");
+    }
+
+    @Test
+    void malformedEventsAreQuarantinedAndValidDuplicatesAreConsumedOnce() throws Exception {
+        Client a=client("100"),b=client("0");
+        UUID id=schedule(a,b,"10");
+        schedules.runOne();
+        String payload=jdbc.queryForObject("select payload from event_outbox where operation_id=?",
+            String.class,schedules.get(a.user(),id).operationId());
+        var config=new java.util.Properties();
+        config.put("bootstrap.servers",kafka.getBootstrapServers());
+        config.put("key.serializer","org.apache.kafka.common.serialization.StringSerializer");
+        config.put("value.serializer","org.apache.kafka.common.serialization.StringSerializer");
+        try(var producer=new org.apache.kafka.clients.producer.KafkaProducer<String,String>(config)) {
+            String topic=br.com.wsoubar.fintech.events.EventDelivery.TOPIC;
+            producer.send(new org.apache.kafka.clients.producer.ProducerRecord<>(topic,"invalid","{")).get();
+            producer.send(new org.apache.kafka.clients.producer.ProducerRecord<>(topic,"valid",payload)).get();
+            producer.send(new org.apache.kafka.clients.producer.ProducerRecord<>(topic,"valid",payload)).get();
+        }
+        UUID event=UUID.fromString(json.readTree(payload).path("eventId").asText());
+        long deadline=System.nanoTime()+Duration.ofSeconds(30).toNanos();
+        while(System.nanoTime()<deadline &&
+            (jdbc.queryForObject("select count(*) from consumed_events where event_id=?",Integer.class,event)==0 ||
+             jdbc.queryForObject("select count(*) from event_failures",Integer.class)==0))
+            events.consume();
+        assertThat(jdbc.queryForObject("select count(*) from event_failures",Integer.class)).isPositive();
+        assertThat(jdbc.queryForObject("select count(*) from consumed_events where event_id=?",Integer.class,event)).isEqualTo(1);
+    }
+
+    @Test
+    void consumerDatabaseFailureRollsBackAndRedeliversWithoutRestart() throws Exception {
+        Client a=client("100"),b=client("0");
+        UUID id=schedule(a,b,"10");
+        schedules.runOne();
+        UUID event=jdbc.queryForObject("select id from event_outbox where operation_id=?",
+            UUID.class,schedules.get(a.user(),id).operationId());
+        while(jdbc.queryForObject("select published_at is null from event_outbox where id=?",Boolean.class,event))
+            events.publishOne();
+        jdbc.execute("create sequence phase5_consumer_attempt");
+        jdbc.execute("""
+            create function phase5_consumer_failure() returns trigger language plpgsql as $$
+            begin
+              if NEW.event_id='%s'::uuid and nextval('phase5_consumer_attempt')=1 then
+                raise exception 'injected inbox failure';
+              end if;
+              return NEW;
+            end $$
+            """.formatted(event));
+        jdbc.execute("create trigger phase5_inbox_fault before insert on consumed_events for each row execute function phase5_consumer_failure()");
+        try {
+            boolean failed=false;
+            long deadline=System.nanoTime()+Duration.ofSeconds(30).toNanos();
+            while(System.nanoTime()<deadline &&
+                jdbc.queryForObject("select count(*) from consumed_events where event_id=?",Integer.class,event)==0) {
+                try {events.consume();}
+                catch(org.springframework.dao.DataAccessException ex) {failed=true;}
+            }
+            assertThat(failed).isTrue();
+            assertThat(jdbc.queryForObject("select count(*) from consumed_events where event_id=?",Integer.class,event)).isEqualTo(1);
+        } finally {
+            jdbc.execute("drop trigger phase5_inbox_fault on consumed_events");
+            jdbc.execute("drop function phase5_consumer_failure()");
+            jdbc.execute("drop sequence phase5_consumer_attempt");
+        }
     }
 }

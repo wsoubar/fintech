@@ -68,6 +68,14 @@ public class TransferService {
         throw new IllegalStateException("Tentativas esgotadas");
     }
 
+    // Usado pelo worker dentro de um savepoint, com o lock do agendamento na transação externa.
+    @org.springframework.transaction.annotation.Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY, noRollbackFor = org.springframework.web.server.ResponseStatusException.class)
+    public Receipt scheduled(UUID actor, PixKey key, Money money, String description, UUID occurrence) {
+        String detail = description == null ? "" : description.trim();
+        return execute(actor,key,money,detail,occurrence,
+            hash(key.value().toString(),money.amount().toPlainString(),detail));
+    }
+
     private Receipt execute(UUID actor, PixKey destinationKey, Money money, String description,
                             UUID requestKey, String digest) {
         jdbc.execute("set local lock_timeout = '3s'");
