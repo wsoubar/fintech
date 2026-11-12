@@ -1,0 +1,113 @@
+<div class="auth-layout">
+  <section class="intro" aria-labelledby="intro-title">
+    <span class="eyebrow">SEU BANCO, SEM COMPLICAÇÃO</span>
+    <h1 id="intro-title">Mais clareza.<br />Mais controle.<br /><span>Do seu jeito.</span></h1>
+    <p>Uma experiência simples para acompanhar sua conta e explorar como um banco funciona.</p>
+    <div class="illustration" aria-hidden="true">
+      <div class="bank-card">
+        <span>fintech <b>↗</b></span>
+        <div class="chip"></div>
+        <strong>Seu próximo passo.</strong><small>CONTA DIGITAL · BRL</small>
+      </div>
+      <span class="orbit">↗</span>
+    </div>
+    <div class="intro-note">
+      <span class="note-dot"></span> Ambiente didático. Aprendizado de verdade.
+    </div>
+  </section>
+  <section class="auth-panel" aria-labelledby="auth-title">
+    <span class="eyebrow">{{ registering ? 'CRIE SEU ACESSO' : 'BEM-VINDO DE VOLTA' }}</span>
+    <h2 id="auth-title">{{ title() }}</h2>
+    <p>
+      {{
+        registering
+          ? 'Cadastre-se para começar a explorar sua conta digital.'
+          : 'Entre na sua conta para continuar.'
+      }}
+    </p>
+    @if (session.notice()) {
+      <p class="message" role="status">{{ session.notice() }}</p>
+    }
+    @if (success()) {
+      <div class="message" role="status">
+        {{ success() }} <a routerLink="/entrar">Entrar na conta →</a>
+      </div>
+    }
+    @if (error()) {
+      <p class="message error" role="alert">{{ error() }}</p>
+    }
+    <form (submit)="send($event)" [attr.aria-busy]="busy()" novalidate>
+      <fieldset [disabled]="busy()">
+        <label for="login">E-mail</label>
+        <input
+          id="login"
+          type="email"
+          [formField]="fields.login"
+          autocomplete="username"
+          placeholder="voce@exemplo.com"
+          aria-describedby="login-error"
+        />
+        @if (fields.login().touched() && fields.login().invalid()) {
+          <small id="login-error" class="field-error"
+            >Informe um e-mail válido, com até 160 caracteres.</small
+          >
+        }
+        <label for="password">Senha</label>
+        <div class="password">
+          <input
+            id="password"
+            [type]="showPassword() ? 'text' : 'password'"
+            [formField]="fields.password"
+            [autocomplete]="registering ? 'new-password' : 'current-password'"
+            aria-describedby="password-hint"
+          /><button
+            type="button"
+            (click)="showPassword.set(!showPassword())"
+            [attr.aria-pressed]="showPassword()"
+            [attr.aria-label]="showPassword() ? 'Ocultar senha' : 'Mostrar senha'"
+          >
+            {{ showPassword() ? 'Ocultar' : 'Mostrar' }}
+          </button>
+        </div>
+        <small
+          id="password-hint"
+          [class.field-error]="fields.password().touched() && fields.password().invalid()"
+          >{{
+            registering
+              ? 'Use entre 12 e 128 caracteres.'
+              : 'Use sua senha de acesso, com até 128 caracteres.'
+          }}</small
+        >
+        @if (!registering) {
+          <label for="factor">Código de autenticação <span class="optional">opcional</span></label>
+          <input
+            id="factor"
+            type="text"
+            [formField]="fields.factor"
+            autocomplete="one-time-code"
+            aria-describedby="factor-hint"
+          />
+          <small
+            id="factor-hint"
+            [class.field-error]="fields.factor().touched() && fields.factor().invalid()"
+            >Se ativou a autenticação em duas etapas, informe o TOTP ou um código de recuperação
+            (até 22 caracteres).</small
+          >
+        }
+        <button class="primary submit" type="submit" [disabled]="busy() || !!success()">
+          {{ busy() ? 'Aguarde…' : registering ? 'Criar meu acesso →' : 'Entrar na conta →' }}
+        </button>
+      </fieldset>
+    </form>
+    <p class="switch">
+      {{ registering ? 'Já tem acesso?' : 'Ainda não tem uma conta?' }}
+      <a [routerLink]="registering ? '/entrar' : '/cadastro'">{{
+        registering ? 'Entrar' : 'Criar meu acesso'
+      }}</a>
+    </p>
+    <div class="security-note">
+      <span aria-hidden="true">◇</span> Seus dados de sessão ficam apenas nesta aba.<br />Ao
+      recarregar, você precisará entrar novamente.
+    </div>
+  </section>
+</div>

@@ -1,0 +1,91 @@
+<div class="account-heading">
+  <div>
+    <span class="eyebrow">SUA CONTA DIGITAL</span>
+    <h1>Visão geral</h1>
+    <p>Clareza para acompanhar cada próximo passo.</p>
+  </div>
+  @if (session.role() === 'CLIENTE') {
+    <button class="secondary" (click)="load()" [disabled]="busy()">↻ Atualizar</button>
+  }
+</div>
+@if (session.role() !== 'CLIENTE') {
+  <section class="panel empty">
+    <span class="empty-icon" aria-hidden="true">◇</span>
+    <h2>Acesso {{ session.role() || 'autenticado' }}</h2>
+    <p>
+      Você está autenticado. As ferramentas de gerência e auditoria serão entregues em uma próxima
+      etapa.
+    </p>
+  </section>
+} @else {
+  @if (notice()) {
+    <p class="message" role="status">{{ notice() }}</p>
+  }
+  @if (error()) {
+    <div class="message error" role="alert">
+      {{ error() }}
+      <button class="text-button" (click)="load()" [disabled]="busy()">Tentar novamente</button>
+    </div>
+  }
+  @if (busy()) {
+    <section class="panel" role="status" aria-busy="true">Consultando sua conta…</section>
+  }
+  @if (missing() && !busy()) {
+    <section class="panel empty">
+      <span class="empty-icon" aria-hidden="true">↗</span
+      ><span class="eyebrow">O PRIMEIRO PASSO É SEU</span>
+      <h2>Seu acesso está pronto.<br />Agora, abra sua conta.</h2>
+      <p>
+        A abertura é separada do cadastro. Sua conta começa sem saldo e utiliza apenas valores
+        fictícios.
+      </p>
+      <button class="primary" (click)="open()" [disabled]="busy()">Abrir minha conta →</button>
+    </section>
+  }
+  @if (account(); as account) {
+    <section class="balance-card" aria-labelledby="balance-title">
+      <div class="card-top">
+        <span id="balance-title">Saldo disponível</span
+        ><button class="on-blue" (click)="hidden.set(!hidden())" [attr.aria-pressed]="hidden()">
+          {{ hidden() ? 'Mostrar valores' : 'Ocultar valores' }}
+        </button>
+      </div>
+      <strong class="balance">{{ balance() ? money(balance()!.available) : '—' }}</strong><span
+        class="currency"
+        >REAIS · BRL</span
+      >
+      <div class="balance-bottom">
+        <div>
+          <span>Saldo contábil</span
+          ><strong>{{ balance() ? money(balance()!.amount) : '—' }}</strong>
+        </div>
+        <div>
+          <span>Reservado em análise</span
+          ><strong>{{ balance() ? money(balance()!.reserved) : '—' }}</strong>
+        </div>
+      </div>
+    </section>
+    <div class="detail-grid">
+      <section class="panel">
+        <span class="eyebrow">DADOS DA CONTA</span>
+        <h2>Uma conta, mais possibilidades.</h2>
+        <dl>
+          <dt>Identificador</dt>
+          <dd class="account-id">{{ account.id }}</dd>
+          <dt>Situação</dt>
+          <dd>{{ account.status === 'ACTIVE' ? 'Ativa' : account.status }}</dd>
+          <dt>Moeda</dt>
+          <dd>Real brasileiro (BRL)</dd>
+        </dl>
+      </section>
+      <section class="panel next">
+        <span class="eyebrow">EM CONSTRUÇÃO</span>
+        <h2>Seu banco está ganhando forma.</h2>
+        <p>Extrato, Pix interno e agendamentos fazem parte das próximas entregas.</p>
+        <div class="next-item">01 <span>Extrato e comprovantes</span></div>
+        <div class="next-item">02 <span>Pix entre contas do projeto</span></div>
+        <div class="next-item">03 <span>Agendamentos e segurança</span></div>
+      </section>
+    </div>
+  }
+}

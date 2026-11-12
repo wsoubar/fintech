@@ -1,0 +1,229 @@
+.auth-layout {
+  max-width: 1120px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-height: 700px;
+  align-items: center;
+  gap: 100px;
+  padding: 60px 45px;
+}
+.intro h1 {
+  font-size: 3.5rem;
+  margin: 22px 0;
+  line-height: 1.1;
+}
+.intro h1 span {
+  color: var(--blue);
+}
+.intro > p {
+  font-size: 0.93rem;
+  max-width: 340px;
+}
+.illustration {
+  height: 215px;
+  position: relative;
+  margin: 32px 0 15px;
+}
+.bank-card {
+  width: 290px;
+  height: 175px;
+  background: linear-gradient(115deg, #1b3c86, #3267dc);
+  color: #fff;
+  border: 1px solid #6c8ddd;
+  border-radius: 17px;
+  padding: 22px;
+  transform: rotate(-7deg);
+  box-shadow: 0 24px 44px #1e4cac26;
+  position: absolute;
+  top: 8px;
+  left: 15px;
+}
+.bank-card > span {
+  font-size: 1.1rem;
+  font-weight: 700;
+  display: flex;
+  justify-content: space-between;
+}
+.chip {
+  height: 24px;
+  width: 31px;
+  background: #bbcdf4;
+  border-radius: 5px;
+  margin: 19px 0 12px;
+}
+.bank-card strong {
+  display: block;
+  font-weight: 500;
+  font-size: 0.85rem;
+}
+.bank-card small {
+  font-size: 0.45rem;
+  letter-spacing: 0.2em;
+  opacity: 0.8;
+  display: block;
+  margin-top: 8px;
+}
+.orbit {
+  position: absolute;
+  bottom: 10px;
+  left: 275px;
+  border: 8px solid var(--bg);
+  border-radius: 50%;
+  width: 66px;
+  height: 66px;
+  display: grid;
+  place-items: center;
+  background: #dce8ff;
+  color: #2359d6;
+  font-size: 1.9rem;
+}
+.intro-note {
+  font-size: 0.7rem;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.note-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--blue);
+}
+.auth-panel {
+  padding: 12px 0;
+}
+.auth-panel h2 {
+  margin: 16px 0 12px;
+  font-size: 1.85rem;
+}
+.auth-panel > p {
+  font-size: 0.86rem;
+}
+.auth-panel form {
+  margin-top: 30px;
+}
+fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+label {
+  font-size: 0.8rem;
+  font-weight: 650;
+  display: block;
+  margin: 22px 0 9px;
+}
+label:first-child {
+  margin-top: 0;
+}
+input {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--ink);
+  padding: 13px 14px;
+  font-size: 0.9rem;
+  min-height: 47px;
+}
+input::placeholder {
+  color: var(--muted);
+}
+small {
+  font-size: 0.67rem;
+  line-height: 1.6;
+  display: block;
+  color: var(--muted);
+  margin-top: 8px;
+}
+.optional {
+  font-size: 0.65rem;
+  font-weight: 400;
+  color: var(--muted);
+  margin-left: 7px;
+}
+.password {
+  position: relative;
+}
+.password input {
+  padding-right: 80px;
+}
+.password button {
+  position: absolute;
+  right: 10px;
+  top: 0;
+  height: 100%;
+  background: none;
+  border: 0;
+  color: var(--blue);
+  font-size: 0.7rem;
+}
+.submit {
+  width: 100%;
+  margin-top: 26px;
+  padding: 15px;
+}
+.switch {
+  text-align: center;
+  font-size: 0.78rem !important;
+  margin-top: 23px;
+}
+.switch a {
+  font-weight: 700;
+  text-decoration: none;
+  margin-left: 4px;
+}
+.security-note {
+  margin-top: 28px;
+  padding-top: 22px;
+  border-top: 1px solid var(--line);
+  font-size: 0.65rem;
+  color: var(--muted);
+  text-align: center;
+  line-height: 1.7;
+}
+.security-note span {
+  font-size: 1.1rem;
+  display: block;
+  margin-bottom: 5px;
+}
+@media (max-width: 950px) {
+  .auth-layout {
+    gap: 45px;
+    padding: 45px 30px;
+  }
+  .intro h1 {
+    font-size: 2.8rem;
+  }
+}
+@media (max-width: 700px) {
+  .auth-layout {
+    grid-template-columns: 1fr;
+    max-width: 480px;
+    gap: 25px;
+    padding: 36px 24px;
+    min-height: 0;
+  }
+  .intro h1 {
+    font-size: 2rem;
+    margin: 14px 0;
+  }
+  .intro h1 br {
+    display: none;
+  }
+  .intro h1 span {
+    display: block;
+  }
+  .intro > p,
+  .illustration,
+  .intro-note {
+    display: none;
+  }
+  .auth-panel h2 {
+    font-size: 1.65rem;
+  }
+}

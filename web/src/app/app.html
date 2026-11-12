@@ -1,0 +1,45 @@
+<div class="app" [class.dark]="dark()">
+  <a href="#main" class="skip-link">Ir para o conteúdo</a>
+  <header class="header">
+    <a class="brand" routerLink="/" aria-label="Fintech, início"
+      ><span class="brand-icon">↗</span> fintech<span class="brand-dot">.</span></a
+    >
+    <div class="header-right">
+      <span class="demo-badge">BANCO DIDÁTICO</span
+      ><button
+        class="theme-button"
+        (click)="dark.set(!dark())"
+        [attr.aria-pressed]="dark()"
+        aria-label="Alternar tema escuro"
+      >
+        {{ dark() ? '☀' : '☾' }}
+      </button>
+      @if (session.authenticated()) {
+        <button class="secondary" (click)="logout()" [disabled]="signingOut()">
+          {{ signingOut() ? 'Saindo…' : 'Sair' }}
+        </button>
+      }
+    </div>
+  </header>
+  <div [class.workspace]="session.authenticated()">
+    @if (session.authenticated()) {
+      <aside class="sidebar">
+        <span class="eyebrow">SEU ESPAÇO</span>
+        <nav aria-label="Navegação principal">
+          <a routerLink="/conta" routerLinkActive="active" ariaCurrentWhenActive="page"
+            ><span aria-hidden="true">▦</span> Visão geral <span aria-hidden="true">↗</span></a
+          >
+        </nav>
+        <div class="sidebar-note">
+          <span aria-hidden="true">◇</span><strong>Aprender também<br />é investir.</strong>
+          <p>Um ambiente seguro para explorar finanças fictícias.</p>
+        </div>
+      </aside>
+    }
+    <main id="main" tabindex="-1"><router-outlet /></main>
+  </div>
+  <footer>
+    <span>fintech · Uma experiência de aprendizado</span
+    ><span>Valores fictícios. Pix exclusivamente interno.</span>
+  </footer>
+</div>

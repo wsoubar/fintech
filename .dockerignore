@@ -3,3 +3,6 @@ target
 .github
 .env
 docs
+
+# Frontend independente da imagem Spring
+web
