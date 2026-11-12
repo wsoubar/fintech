@@ -1,0 +1,392 @@
+{
+  "rule_files": [
+    "alerts.yml"
+  ],
+  "evaluation_interval": "5s",
+  "tests": [
+    {
+      "name": "failures",
+      "interval": "5s",
+      "input_series": [
+        {
+          "series": "fintech_reconciliation_issues",
+          "values": "1+0x120"
+        },
+        {
+          "series": "fintech_reconciliation_last_success_timestamp",
+          "values": "0+0x120"
+        },
+        {
+          "series": "up{job=\"fintech\"}",
+          "values": "0+0x120"
+        },
+        {
+          "series": "fintech_transfers_seconds_count{result=\"FAILED\"}",
+          "values": "0+1x120"
+        },
+        {
+          "series": "fintech_transfers_seconds_bucket{le=\"1\"}",
+          "values": "0+0x120"
+        },
+        {
+          "series": "fintech_transfers_seconds_bucket{le=\"5\"}",
+          "values": "0+1x120"
+        },
+        {
+          "series": "fintech_transfers_seconds_bucket{le=\"+Inf\"}",
+          "values": "0+1x120"
+        },
+        {
+          "series": "fintech_database_lock_oldest_seconds",
+          "values": "3+0x120"
+        },
+        {
+          "series": "fintech_database_deadlocks",
+          "values": "0+1x120"
+        },
+        {
+          "series": "fintech_idempotency_replays_total",
+          "values": "0+10x120"
+        },
+        {
+          "series": "fintech_schedules_overdue_seconds",
+          "values": "61+0x120"
+        },
+        {
+          "series": "fintech_reserves_expired",
+          "values": "1+0x120"
+        },
+        {
+          "series": "fintech_outbox_oldest_seconds",
+          "values": "61+0x120"
+        },
+        {
+          "series": "fintech_events_failures",
+          "values": "0+1x120"
+        },
+        {
+          "series": "fintech_audit_write_failures_total",
+          "values": "0+1x120"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "10m",
+          "alertname": "FintechAccountingDivergence",
+          "exp_alerts": [
+            {
+              "exp_labels": {
+                "severity": "critical"
+              },
+              "exp_annotations": {
+                "summary": "Divergência de reconciliação; investigar, sem corrigir silenciosamente."
+              }
+            }
+          ]
+        },
+        {
+          "eval_time": "10m",
+          "alertname": "FintechReconciliationStale",
+          "exp_alerts": [
+            {
+              "exp_labels": {
+                "severity": "critical"
+              },
+              "exp_annotations": {
+                "summary": "Reconciliação sem atualização há mais de 60 segundos."
+              }
+            }
+          ]
+        },
+        {
+          "eval_time": "10m",
+          "alertname": "FintechUnavailable",
+          "exp_alerts": [
+            {
+              "exp_labels": {
+                "severity": "critical",
+                "job": "fintech"
+              },
+              "exp_annotations": {
+                "summary": "Aplicação indisponível para coleta."
+              }
+            }
+          ]
+        },
+        {
+          "eval_time": "10m",
+          "alertname": "FintechTransferFailures",
+          "exp_alerts": [
+            {
+              "exp_labels": {
+                "severity": "warning"
+              },
+              "exp_annotations": {
+                "summary": "Falhas em transferências; consultar a correlação na auditoria."
+              }
+            }
+          ]
+        },
+        {
+          "eval_time": "10m",
+          "alertname": "FintechTransferLatency",
+          "exp_alerts": [
+            {
+              "exp_labels": {
+                "severity": "warning"
+              },
+              "exp_annotations": {
+                "summary": "Latência p95 de transferência acima de dois segundos."
+              }
+            }
+          ]
+        },
+        {
+          "eval_time": "10m",
+          "alertname": "FintechLockWait",
+          "exp_alerts": [
+            {
+              "exp_labels": {
+                "severity": "warning"
+              },
+              "exp_annotations": {
+                "summary": "Espera por locks de contas ou banco acima do limiar."
+              }
+            }
+          ]
+        },
+        {
+          "eval_time": "10m",
+          "alertname": "FintechDeadlocks",
+          "exp_alerts": [
+            {
+              "exp_labels": {
+                "severity": "warning"
+              },
+              "exp_annotations": {
+                "summary": "PostgreSQL detectou deadlock; verificar retries e contenção."
+              }
+            }
+          ]
+        },
+        {
+          "eval_time": "10m",
+          "alertname": "FintechIdempotencyReplays",
+          "exp_alerts": [
+            {
+              "exp_labels": {
+                "severity": "warning"
+              },
+              "exp_annotations": {
+                "summary": "Replays acima de um por segundo; investigar clientes e rede."
+              }
+            }
+          ]
+        },
+        {
+          "eval_time": "10m",
+          "alertname": "FintechScheduleLate",
+          "exp_alerts": [
+            {
+              "exp_labels": {
+                "severity": "warning"
+              },
+              "exp_annotations": {
+                "summary": "Agendamento atrasado há mais de 60 segundos."
+              }
+            }
+          ]
+        },
+        {
+          "eval_time": "10m",
+          "alertname": "FintechExpiredReserve",
+          "exp_alerts": [
+            {
+              "exp_labels": {
+                "severity": "warning"
+              },
+              "exp_annotations": {
+                "summary": "Reserva vencida ainda pendente; verificar o job de expiração."
+              }
+            }
+          ]
+        },
+        {
+          "eval_time": "10m",
+          "alertname": "FintechOutboxOld",
+          "exp_alerts": [
+            {
+              "exp_labels": {
+                "severity": "warning"
+              },
+              "exp_annotations": {
+                "summary": "Evento na outbox aguarda publicação há mais de 60 segundos."
+              }
+            }
+          ]
+        },
+        {
+          "eval_time": "10m",
+          "alertname": "FintechEventFailures",
+          "exp_alerts": [
+            {
+              "exp_labels": {
+                "severity": "warning"
+              },
+              "exp_annotations": {
+                "summary": "Eventos inválidos persistidos na quarentena."
+              }
+            }
+          ]
+        },
+        {
+          "eval_time": "10m",
+          "alertname": "FintechAuditFailure",
+          "exp_alerts": [
+            {
+              "exp_labels": {
+                "severity": "critical"
+              },
+              "exp_annotations": {
+                "summary": "Falha na persistência da auditoria HTTP."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "healthy",
+      "interval": "5s",
+      "input_series": [
+        {
+          "series": "fintech_reconciliation_issues",
+          "values": "0+0x120"
+        },
+        {
+          "series": "fintech_reconciliation_last_success_timestamp",
+          "values": "0+5x120"
+        },
+        {
+          "series": "up{job=\"fintech\"}",
+          "values": "1+0x120"
+        },
+        {
+          "series": "fintech_transfers_seconds_count{result=\"FAILED\"}",
+          "values": "0+0x120"
+        },
+        {
+          "series": "fintech_transfers_seconds_bucket{le=\"1\"}",
+          "values": "0+0x120"
+        },
+        {
+          "series": "fintech_transfers_seconds_bucket{le=\"5\"}",
+          "values": "0+0x120"
+        },
+        {
+          "series": "fintech_transfers_seconds_bucket{le=\"+Inf\"}",
+          "values": "0+0x120"
+        },
+        {
+          "series": "fintech_database_lock_oldest_seconds",
+          "values": "0+0x120"
+        },
+        {
+          "series": "fintech_database_deadlocks",
+          "values": "0+0x120"
+        },
+        {
+          "series": "fintech_idempotency_replays_total",
+          "values": "0+0x120"
+        },
+        {
+          "series": "fintech_schedules_overdue_seconds",
+          "values": "0+0x120"
+        },
+        {
+          "series": "fintech_reserves_expired",
+          "values": "0+0x120"
+        },
+        {
+          "series": "fintech_outbox_oldest_seconds",
+          "values": "0+0x120"
+        },
+        {
+          "series": "fintech_events_failures",
+          "values": "0+0x120"
+        },
+        {
+          "series": "fintech_audit_write_failures_total",
+          "values": "0+0x120"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "10m",
+          "alertname": "FintechAccountingDivergence",
+          "exp_alerts": []
+        },
+        {
+          "eval_time": "10m",
+          "alertname": "FintechReconciliationStale",
+          "exp_alerts": []
+        },
+        {
+          "eval_time": "10m",
+          "alertname": "FintechUnavailable",
+          "exp_alerts": []
+        },
+        {
+          "eval_time": "10m",
+          "alertname": "FintechTransferFailures",
+          "exp_alerts": []
+        },
+        {
+          "eval_time": "10m",
+          "alertname": "FintechTransferLatency",
+          "exp_alerts": []
+        },
+        {
+          "eval_time": "10m",
+          "alertname": "FintechLockWait",
+          "exp_alerts": []
+        },
+        {
+          "eval_time": "10m",
+          "alertname": "FintechDeadlocks",
+          "exp_alerts": []
+        },
+        {
+          "eval_time": "10m",
+          "alertname": "FintechIdempotencyReplays",
+          "exp_alerts": []
+        },
+        {
+          "eval_time": "10m",
+          "alertname": "FintechScheduleLate",
+          "exp_alerts": []
+        },
+        {
+          "eval_time": "10m",
+          "alertname": "FintechExpiredReserve",
+          "exp_alerts": []
+        },
+        {
+          "eval_time": "10m",
+          "alertname": "FintechOutboxOld",
+          "exp_alerts": []
+        },
+        {
+          "eval_time": "10m",
+          "alertname": "FintechEventFailures",
+          "exp_alerts": []
+        },
+        {
+          "eval_time": "10m",
+          "alertname": "FintechAuditFailure",
+          "exp_alerts": []
+        }
+      ]
+    }
+  ]
+}

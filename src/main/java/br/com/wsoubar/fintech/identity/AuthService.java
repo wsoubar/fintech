@@ -36,6 +36,7 @@ public class AuthService {
     @Transactional
     public UUID register(String login, String password) {
         UUID id = UUID.randomUUID();
+        br.com.wsoubar.fintech.operations.AuditContext.database(jdbc,id);
         try {
             jdbc.update("insert into app_users(id,login,password_hash,role,status) values (?,?,?,?,?)",
                 id, login.toLowerCase(java.util.Locale.ROOT), passwords.encode(password), "CLIENTE", "ACTIVE");

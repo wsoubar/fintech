@@ -1,3 +1,8 @@
+spring:
+  data:
+    redis:
+      connect-timeout: 1s
+      timeout: 1s
 app:
   jwt:
     secret-base64: "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="
@@ -6,3 +11,16 @@ app:
 
   jobs:
     enabled: false
+
+management:
+  server:
+    port: 0
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  metrics:
+    distribution:
+      percentiles-histogram:
+        fintech.transfers: true
+        fintech.transfers.account.lock: true

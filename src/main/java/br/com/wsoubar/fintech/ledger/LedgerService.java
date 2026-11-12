@@ -60,7 +60,7 @@ public class LedgerService {
             Integer.class, originalId);
         if (reversals != null && reversals > 0)
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Depósito já estornado");
-        if (balance(ledger).compareTo(original.amount()) < 0)
+        if (available(ledger).compareTo(original.amount()) < 0)
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Saldo insuficiente para estorno");
         UUID op = UUID.randomUUID();
         try {
@@ -92,6 +92,14 @@ public class LedgerService {
         return jdbc.queryForObject("select coalesce(sum(case when side='CREDIT' then amount else -amount end),0) from ledger_postings where ledger_account_id=?",
             BigDecimal.class, ledger).setScale(2);
     }
+    public BigDecimal reserved(UUID ledger) {
+        return jdbc.queryForObject("""
+            select coalesce(sum(f.amount),0) from fraud_cases f
+            join customer_accounts a on a.id=f.source_account_id
+            where a.ledger_account_id=? and f.status='PENDING'
+            """,BigDecimal.class,ledger).setScale(2);
+    }
+    public BigDecimal available(UUID ledger) { return balance(ledger).subtract(reserved(ledger)); }
     public Receipt receipt(UUID id) {
         return jdbc.queryForObject("select id,kind,account_id,amount,reversal_of,created_at,destination_account_id from ledger_operations where id=?",
             (rs,n) -> new Receipt((UUID)rs.getObject(1),rs.getString(2),(UUID)rs.getObject(3),

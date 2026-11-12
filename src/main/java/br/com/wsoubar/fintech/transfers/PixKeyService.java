@@ -17,6 +17,7 @@ public class PixKeyService {
 
     @Transactional
     public KeyView create(UUID actor) {
+        br.com.wsoubar.fintech.operations.AuditContext.database(jdbc,actor);
         var accounts = jdbc.query("""
             select id from customer_accounts where owner_id=? and status='ACTIVE' for update
             """, (rs,n) -> (UUID)rs.getObject(1), actor);

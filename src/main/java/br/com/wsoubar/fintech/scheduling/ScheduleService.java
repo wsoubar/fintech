@@ -26,12 +26,12 @@ public class ScheduleService {
         nested.setPropagationBehavior(TransactionDefinition.PROPAGATION_NESTED);
     }
     public record View(UUID id, UUID destinationKey, String amount, String description,
-                       Instant dueAt, String status, UUID operationId, String failure) {}
+                       Instant dueAt, String status, UUID operationId, String failure, UUID fraudCaseId) {}
     private org.springframework.jdbc.core.RowMapper<View> mapper() {
         return (rs,n) -> new View(rs.getObject("id",UUID.class),rs.getObject("destination_key",UUID.class),
             rs.getBigDecimal("amount").toPlainString(),rs.getString("description"),
             rs.getTimestamp("due_at").toInstant(),rs.getString("status"),
-            rs.getObject("operation_id",UUID.class),rs.getString("failure"));
+            rs.getObject("operation_id",UUID.class),rs.getString("failure"),rs.getObject("fraud_case_id",UUID.class));
     }
     public View create(UUID actor, PixKey key, Money money, String description, Instant due) {
         String detail=description==null ? "" : description.trim();
@@ -39,6 +39,7 @@ public class ScheduleService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Data futura e descrição de até 500 caracteres exigidas");
         UUID id=UUID.randomUUID();
         return transaction.execute(s -> {
+            br.com.wsoubar.fintech.operations.AuditContext.database(jdbc,actor);
             jdbc.update("""
                 insert into transfer_schedules(id,actor_id,destination_key,amount,description,due_at)
                 select ?,?,?,?,?,? where exists (
@@ -57,6 +58,7 @@ public class ScheduleService {
     }
     public View cancel(UUID actor, UUID id) {
         return transaction.execute(s -> {
+            br.com.wsoubar.fintech.operations.AuditContext.database(jdbc,actor);
             var rows=jdbc.query("select * from transfer_schedules where id=? and actor_id=? for update",mapper(),id,actor);
             if(rows.isEmpty()) return get(actor,id);
             String state=rows.getFirst().status();
@@ -74,11 +76,17 @@ public class ScheduleService {
                 """,(rs,n) -> new UUID[]{rs.getObject(1,UUID.class),rs.getObject(2,UUID.class)});
             if(ids.isEmpty()) return false;
             UUID id=ids.getFirst()[0], actor=ids.getFirst()[1];
+            br.com.wsoubar.fintech.operations.AuditContext.database(jdbc,actor);
             View v=get(actor,id);
             try {
                 var receipt=nested.execute(savepoint -> transfers.scheduled(actor,new PixKey(v.destinationKey()),
                     Money.parse(v.amount()),v.description(),id));
-                jdbc.update("update transfer_schedules set status='COMPLETED',operation_id=?,updated_at=clock_timestamp() where id=?",receipt.id(),id);
+                if(receipt.status().equals("AWAITING_REVIEW"))
+                    jdbc.update("update transfer_schedules set status='REVIEW',fraud_case_id=?,updated_at=clock_timestamp() where id=?",receipt.id(),id);
+                else if(receipt.status().equals("COMPLETED"))
+                    jdbc.update("update transfer_schedules set status='COMPLETED',operation_id=?,updated_at=clock_timestamp() where id=?",receipt.id(),id);
+                else jdbc.update("update transfer_schedules set status='FAILED',fraud_case_id=?,failure=?,updated_at=clock_timestamp() where id=?",
+                    receipt.id(),receipt.status(),id);
             } catch(ResponseStatusException ex) {
                 if(ex.getStatusCode().value()>=500) throw ex;
                 jdbc.update("update transfer_schedules set status='FAILED',failure=?,updated_at=clock_timestamp() where id=?",

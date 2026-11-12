@@ -18,8 +18,10 @@ public class EventDelivery implements AutoCloseable {
     public static final String TOPIC="fintech.transfers.v1";
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transaction;
-    private final KafkaProducer<String,String> producer;
-    private final KafkaConsumer<String,String> consumer;
+    private KafkaProducer<String,String> producer;
+    private KafkaConsumer<String,String> consumer;
+    private final Properties producerConfig;
+    private final Properties consumerConfig;
     private final ObjectMapper json=new ObjectMapper();
     public EventDelivery(JdbcTemplate jdbc, PlatformTransactionManager manager,
                          @Value("${app.kafka.bootstrap:localhost:9092}") String bootstrap) {
@@ -30,7 +32,7 @@ public class EventDelivery implements AutoCloseable {
         p.put("value.serializer",StringSerializer.class.getName());
         p.put("acks","all"); p.put("enable.idempotence","true");
         p.put("max.block.ms","3000"); p.put("delivery.timeout.ms","5000"); p.put("request.timeout.ms","3000");
-        producer=new KafkaProducer<>(p);
+        producerConfig=p;
         var c=new Properties();
         c.put("bootstrap.servers",bootstrap);
         c.put("group.id","fintech-transfer-receipts-v1");
@@ -38,8 +40,19 @@ public class EventDelivery implements AutoCloseable {
         c.put("value.deserializer",StringDeserializer.class.getName());
         c.put("enable.auto.commit","false"); c.put("auto.offset.reset","earliest");
         c.put("max.poll.records","20"); c.put("default.api.timeout.ms","5000");
-        consumer=new KafkaConsumer<>(c);
-        consumer.subscribe(List.of(TOPIC));
+        consumerConfig=c;
+    }
+    // Não resolver o broker na construção do bean: a API precisa iniciar mesmo sem Kafka/DNS.
+    private synchronized KafkaProducer<String,String> producer() {
+        if(producer==null) producer=new KafkaProducer<>(producerConfig);
+        return producer;
+    }
+    private KafkaConsumer<String,String> consumer() {
+        if(consumer==null) {
+            consumer=new KafkaConsumer<>(consumerConfig);
+            consumer.subscribe(List.of(TOPIC));
+        }
+        return consumer;
     }
     public boolean publishOne() {
         return Boolean.TRUE.equals(transaction.execute(tx -> {
@@ -50,7 +63,7 @@ public class EventDelivery implements AutoCloseable {
             if(events.isEmpty()) return false;
             var event=events.getFirst();
             try {
-                producer.send(new ProducerRecord<>(TOPIC,event[0],event[1])).get(8,java.util.concurrent.TimeUnit.SECONDS);
+                producer().send(new ProducerRecord<>(TOPIC,event[0],event[1])).get(8,java.util.concurrent.TimeUnit.SECONDS);
                 jdbc.update("update event_outbox set published_at=clock_timestamp(),last_error=null where id=?",UUID.fromString(event[0]));
             } catch(Exception ex) {
                 if(ex instanceof InterruptedException) Thread.currentThread().interrupt();
@@ -78,7 +91,7 @@ public class EventDelivery implements AutoCloseable {
             id,operation,payload);
     }
     public synchronized int consume() {
-        var records=consumer.poll(Duration.ofMillis(250));
+        var records=consumer().poll(Duration.ofMillis(250));
         try {
             for(var record:records) {
                 transaction.executeWithoutResult(tx -> {
@@ -100,5 +113,8 @@ public class EventDelivery implements AutoCloseable {
             throw ex;
         }
     }
-    @Override public void close() { producer.close(Duration.ofSeconds(2)); consumer.close(Duration.ofSeconds(2)); }
+    @Override public synchronized void close() {
+        if(producer!=null) producer.close(Duration.ofSeconds(2));
+        if(consumer!=null) consumer.close(Duration.ofSeconds(2));
+    }
 }
