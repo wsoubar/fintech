@@ -34,8 +34,9 @@ Uma `CHECK` simples não garante balanceamento entre várias linhas. A implement
 | Fase | Situação | Evidência |
 | --- | --- | --- |
 | 0 — Contratos e modelo | Concluída em 11/11/2026 | [Domínio e contratos](fase-0-dominio-contratos.md); revisão de seções, rotas e sinais contábeis. |
-| 1 — Fundação, identidade e conta | Em andamento | Projeto Java 25/Spring Boot, Flyway, Compose; cadastro, login JWT, refresh rotativo com detecção de replay, logout, abertura e consulta da própria conta. [CI aprovada](https://github.com/wsoubar/fintech/actions/runs/43146175114) com PostgreSQL real via Testcontainers e jornada HTTP de dois clientes. Faltam matriz de papéis, padronização de erros e completar as verificações de segurança. |
-| 2–7 | Pendentes | Avançar conforme os critérios abaixo. |
+| 1 — Fundação, identidade e conta | Concluída em 12/11/2026 | Cadastro, BCrypt, JWT de 10 min, refresh rotativo com hash e revogação da família, logout, abertura/consulta de conta, permissões CLIENTE/GERENTE/AUDITOR e erros HTTP. [CI 43147141794](https://github.com/wsoubar/fintech/actions/runs/43147141794): três testes de integração com PostgreSQL real, jornada HTTP de dois clientes, matriz de permissões, Flyway e smoke test da API via Compose. |
+| 2 — Ledger, depósito e extrato | Próxima | Implementação ainda não iniciada. |
+| 3–7 | Pendentes | Avançar conforme os critérios abaixo. |
 
 Atualizar esta tabela ao concluir cada fase, com referência ao código, testes e validações executados. A fase 0 é uma definição de domínio; seus invariantes serão comprovados automaticamente nas fases de implementação.
 
