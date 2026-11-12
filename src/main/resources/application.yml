@@ -1,0 +1,15 @@
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/fintech}
+    username: ${DB_USER:fintech}
+    password: ${DB_PASSWORD:fintech_local}
+  flyway:
+    enabled: true
+  sql:
+    init:
+      mode: never
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
