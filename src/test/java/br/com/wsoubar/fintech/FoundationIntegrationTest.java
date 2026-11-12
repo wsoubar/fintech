@@ -31,10 +31,10 @@ class FoundationIntegrationTest {
     void flywayCreatesConstrainedFoundation() {
         Integer migrations = jdbc.queryForObject(
                 "select count(*) from flyway_schema_history where success = true", Integer.class);
-        assertThat(migrations).isEqualTo(1);
+        assertThat(migrations).isEqualTo(2);
         Integer tables = jdbc.queryForObject(
-                "select count(*) from information_schema.tables where table_schema = 'public' and table_name in ('app_users','customer_accounts','ledger_accounts')",
+                "select count(*) from information_schema.tables where table_schema = 'public' and table_name in ('app_users','customer_accounts','ledger_accounts','refresh_tokens')",
                 Integer.class);
-        assertThat(tables).isEqualTo(3);
+        assertThat(tables).isEqualTo(4);
     }
 }
