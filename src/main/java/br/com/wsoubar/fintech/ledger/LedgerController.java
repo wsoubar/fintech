@@ -1,0 +1,86 @@
+package br.com.wsoubar.fintech.ledger;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.NotBlank;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
+
+@RestController
+@RequestMapping("/api/v1")
+public class LedgerController {
+    private final LedgerService ledger;
+    private final JdbcTemplate jdbc;
+    public LedgerController(LedgerService ledger, JdbcTemplate jdbc) {
+        this.ledger = ledger; this.jdbc = jdbc;
+    }
+
+    @PostMapping("/admin/simulated-deposits")
+    @ResponseStatus(HttpStatus.CREATED)
+    public LedgerService.Receipt deposit(@AuthenticationPrincipal Jwt jwt,
+        @RequestHeader("Idempotency-Key") UUID key, @Valid @RequestBody Deposit request) {
+        return ledger.deposit(UUID.fromString(jwt.getSubject()),request.accountId(),
+            Money.parse(request.amount()),request.reason(),key);
+    }
+
+    @PostMapping("/admin/deposits/{id}/reversal")
+    @ResponseStatus(HttpStatus.CREATED)
+    public LedgerService.Receipt reverse(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id,
+        @RequestHeader("Idempotency-Key") UUID key, @Valid @RequestBody Reversal request) {
+        return ledger.reverse(UUID.fromString(jwt.getSubject()),id,request.reason(),key);
+    }
+
+    @GetMapping("/accounts/me/balance")
+    public Balance balance(@AuthenticationPrincipal Jwt jwt) {
+        UUID account = myAccount(UUID.fromString(jwt.getSubject()));
+        UUID ledgerAccount = jdbc.queryForObject("select ledger_account_id from customer_accounts where id=?",
+            (rs,n) -> (UUID)rs.getObject(1),account);
+        return new Balance(account, ledger.balance(ledgerAccount).toPlainString());
+    }
+
+    @GetMapping("/accounts/me/statement")
+    public List<Entry> statement(@AuthenticationPrincipal Jwt jwt,
+        @RequestParam(defaultValue="0") int page, @RequestParam(defaultValue="20") int size) {
+        if (page < 0 || size < 1 || size > 100 || (long)page * size > Integer.MAX_VALUE)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Paginação inválida");
+        UUID account = myAccount(UUID.fromString(jwt.getSubject()));
+        return jdbc.query("""
+            select o.id,o.kind,p.side,p.amount,p.created_at
+            from ledger_postings p join ledger_operations o on o.id=p.operation_id
+            join customer_accounts a on a.ledger_account_id=p.ledger_account_id
+            where a.id=? order by p.created_at desc,p.id desc limit ? offset ?
+            """,(rs,n) -> new Entry((UUID)rs.getObject(1),rs.getString(2),rs.getString(3),
+                rs.getBigDecimal(4).toPlainString(),rs.getTimestamp(5).toInstant()),
+            account,size,page*size);
+    }
+
+    @GetMapping("/operations/{id}")
+    public LedgerService.Receipt receipt(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
+        var rows = jdbc.query("select account_id from ledger_operations where id=?",
+            (rs,n) -> (UUID)rs.getObject(1),id);
+        if (rows.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Operação não encontrada");
+        String role = jwt.getClaimAsString("role");
+        if ("CLIENTE".equals(role) && !rows.getFirst().equals(myAccount(UUID.fromString(jwt.getSubject()))))
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Operação não encontrada");
+        return ledger.receipt(id);
+    }
+
+    private UUID myAccount(UUID user) {
+        var rows = jdbc.query("select id from customer_accounts where owner_id=? and status <> 'CLOSED'",
+            (rs,n) -> (UUID)rs.getObject(1),user);
+        if (rows.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Conta não encontrada");
+        return rows.getFirst();
+    }
+
+    public record Deposit(@NotNull UUID accountId,@NotBlank String amount,@NotBlank String reason) {}
+    public record Reversal(@NotBlank String reason) {}
+    public record Balance(UUID accountId,String amount) {}
+    public record Entry(UUID operationId,String kind,String side,String amount,Instant createdAt) {}
+}

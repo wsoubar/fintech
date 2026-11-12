@@ -1,6 +1,7 @@
 package br.com.wsoubar.fintech;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -9,6 +10,7 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.*;
 import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Value;
@@ -37,9 +39,13 @@ class IdentityIntegrationTest {
 
     record Result(int status, String body) {}
     Result request(String method, String path, String body, String access) throws Exception {
+        return request(method,path,body,access,null);
+    }
+    Result request(String method, String path, String body, String access, UUID key) throws Exception {
         var builder = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
             .header("Content-Type", "application/json");
         if (access != null) builder.header("Authorization", "Bearer " + access);
+        if (key != null) builder.header("Idempotency-Key", key.toString());
         var req = builder.method(method, body == null ? HttpRequest.BodyPublishers.noBody()
             : HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8)).build();
         var response = http.send(req, HttpResponse.BodyHandlers.ofString());
@@ -127,5 +133,74 @@ class IdentityIntegrationTest {
             json.writeValueAsString(Map.of("login", login, "password", "safe-password-123")), null);
         assertThat(response.status()).isEqualTo(200);
         return json.readTree(response.body()).get("accessToken").asText();
+    }
+
+    @Test
+    void ledgerDepositReplayStatementReversalAndDatabaseGuard() throws Exception {
+        String client = UUID.randomUUID() + "@example.test", manager = UUID.randomUUID() + "@example.test";
+        for (String login : new String[]{client,manager})
+            assertThat(request("POST", "/api/v1/auth/register",
+                json.writeValueAsString(Map.of("login",login,"password","safe-password-123")),null).status()).isEqualTo(201);
+        jdbc.update("update app_users set role='GERENTE' where login=?",manager);
+        String c = loginToken(client), m = loginToken(manager);
+        String account = json.readTree(request("POST","/api/v1/accounts","{}",c).body()).get("id").asText();
+        String payload = json.writeValueAsString(Map.of("accountId",account,"amount","100.00","reason","Teste"));
+        UUID key = UUID.randomUUID();
+        assertThat(request("POST","/api/v1/admin/simulated-deposits",payload,c,key).status()).isEqualTo(403);
+        var deposit = request("POST","/api/v1/admin/simulated-deposits",payload,m,key);
+        assertThat(deposit.status()).isEqualTo(201);
+        String id = json.readTree(deposit.body()).get("id").asText();
+        assertThat(json.readTree(request("POST","/api/v1/admin/simulated-deposits",payload,m,key).body()).get("id").asText()).isEqualTo(id);
+        assertThat(request("POST","/api/v1/admin/simulated-deposits",
+            json.writeValueAsString(Map.of("accountId",account,"amount","200.00","reason","Teste")),m,key).status()).isEqualTo(409);
+        assertThat(json.readTree(request("GET","/api/v1/accounts/me/balance",null,c).body()).get("amount").asText()).isEqualTo("100.00");
+        assertThat(json.readTree(request("GET","/api/v1/accounts/me/statement",null,c).body()).size()).isEqualTo(1);
+        assertThat(request("POST","/api/v1/admin/simulated-deposits",
+            json.writeValueAsString(Map.of("accountId",account,"amount","0.001","reason","Teste")),m,UUID.randomUUID()).status()).isEqualTo(400);
+        String reversePayload = json.writeValueAsString(Map.of("reason","Correção"));
+        UUID reverseKey = UUID.randomUUID();
+        var reversal = request("POST","/api/v1/admin/deposits/"+id+"/reversal",reversePayload,m,reverseKey);
+        assertThat(reversal.status()).isEqualTo(201);
+        assertThat(json.readTree(request("POST","/api/v1/admin/deposits/"+id+"/reversal",reversePayload,m,reverseKey).body()).get("id").asText())
+            .isEqualTo(json.readTree(reversal.body()).get("id").asText());
+        assertThat(request("POST","/api/v1/admin/deposits/"+id+"/reversal",reversePayload,m,UUID.randomUUID()).status()).isEqualTo(409);
+        assertThat(json.readTree(request("GET","/api/v1/accounts/me/balance",null,c).body()).get("amount").asText()).isEqualTo("0.00");
+        assertThat(json.readTree(request("GET","/api/v1/accounts/me/statement",null,c).body()).size()).isEqualTo(2);
+        assertThat(jdbc.queryForObject("select count(*) from ledger_operations where account_id=?",
+            Integer.class,UUID.fromString(account))).isEqualTo(2);
+        assertThatThrownBy(() -> jdbc.update("update ledger_postings set amount=1 where operation_id=?",
+            UUID.fromString(id))).isInstanceOf(Exception.class);
+        assertThatThrownBy(() -> jdbc.update(
+            "insert into ledger_operations(id,kind,account_id,actor_id,amount,reason) values (?,'DEPOSIT',?,?,100,'invalid')",
+            UUID.randomUUID(),UUID.fromString(account),
+            jdbc.queryForObject("select id from app_users where login=?",UUID.class,manager)))
+            .isInstanceOf(Exception.class);
+    }
+
+    @Test
+    void simultaneousSameKeyCreatesOneDeposit() throws Exception {
+        String client = UUID.randomUUID() + "@example.test", manager = UUID.randomUUID() + "@example.test";
+        for (String login : new String[]{client,manager})
+            request("POST","/api/v1/auth/register",
+                json.writeValueAsString(Map.of("login",login,"password","safe-password-123")),null);
+        jdbc.update("update app_users set role='GERENTE' where login=?",manager);
+        String c=loginToken(client), m=loginToken(manager);
+        String account=json.readTree(request("POST","/api/v1/accounts","{}",c).body()).get("id").asText();
+        String payload=json.writeValueAsString(Map.of("accountId",account,"amount","25.00","reason","Concorrente"));
+        UUID key=UUID.randomUUID();
+        ExecutorService pool=Executors.newFixedThreadPool(2);
+        CountDownLatch ready=new CountDownLatch(2), start=new CountDownLatch(1);
+        try {
+            Callable<Result> call=() -> { ready.countDown(); start.await(); return request("POST",
+                "/api/v1/admin/simulated-deposits",payload,m,key); };
+            Future<Result> first=pool.submit(call), second=pool.submit(call);
+            assertThat(ready.await(5,TimeUnit.SECONDS)).isTrue();
+            start.countDown();
+            Result a=first.get(10,TimeUnit.SECONDS), b=second.get(10,TimeUnit.SECONDS);
+            assertThat(a.status()).isEqualTo(201);
+            assertThat(b.status()).isEqualTo(201);
+            assertThat(json.readTree(a.body()).get("id").asText()).isEqualTo(json.readTree(b.body()).get("id").asText());
+            assertThat(json.readTree(request("GET","/api/v1/accounts/me/balance",null,c).body()).get("amount").asText()).isEqualTo("25.00");
+        } finally { pool.shutdownNow(); }
     }
 }
