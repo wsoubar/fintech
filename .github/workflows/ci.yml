@@ -14,3 +14,21 @@ jobs:
           cache: maven
       - name: Build and integration tests
         run: mvn -B verify
+      - name: Build and smoke test Compose
+        env:
+          APP_JWT_SECRET_BASE64: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+        run: |
+          docker compose up -d --build
+          for i in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:8080/actuator/health | grep -q '"status":"UP"'; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker compose logs app db
+          exit 1
+      - name: Stop Compose
+        if: always()
+        env:
+          APP_JWT_SECRET_BASE64: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+        run: docker compose down -v

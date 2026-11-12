@@ -14,5 +14,17 @@ services:
       retries: 10
     volumes:
       - pgdata:/var/lib/postgresql/data
+  app:
+    build: .
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/fintech
+      DB_USER: fintech
+      DB_PASSWORD: ${DB_PASSWORD:-fintech_local}
+      APP_JWT_SECRET_BASE64: ${APP_JWT_SECRET_BASE64:?Configure APP_JWT_SECRET_BASE64}
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
 volumes:
   pgdata:
