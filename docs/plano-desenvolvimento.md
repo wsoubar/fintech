@@ -29,6 +29,16 @@ A primeira entrega relevante é: cadastro, conta, depósito simulado, saldo, ext
 
 Uma `CHECK` simples não garante balanceamento entre várias linhas. A implementação deverá definir um caminho controlado de contabilização e uma validação no banco, por exemplo uma constraint trigger diferida, e demonstrar essa garantia em teste.
 
+## Acompanhamento
+
+| Fase | Situação | Evidência |
+| --- | --- | --- |
+| 0 — Contratos e modelo | Concluída em 11/11/2026 | [Domínio e contratos](fase-0-dominio-contratos.md); revisão de seções, rotas e sinais contábeis. |
+| 1 — Fundação, identidade e conta | Próxima | Implementação e testes ainda não iniciados. |
+| 2–7 | Pendentes | Avançar conforme os critérios abaixo. |
+
+Atualizar esta tabela ao concluir cada fase, com referência ao código, testes e validações executados. A fase 0 é uma definição de domínio; seus invariantes serão comprovados automaticamente nas fases de implementação.
+
 ## Fases e critérios de conclusão
 
 ### Fase 0 — Contratos e modelo
