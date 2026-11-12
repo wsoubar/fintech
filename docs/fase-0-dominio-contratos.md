@@ -61,7 +61,7 @@ Prefixo `/api/v1`, JSON UTF-8, timestamps ISO 8601 com offset, valores monetári
 | POST /transfers | CLIENTE | Chave destino, valor, descrição; cabeçalho Idempotency-Key; comprovante |
 | GET /transfers/{id} | Titular ou papel autorizado | Operação e comprovante, com checagem de recurso |
 | POST /admin/simulated-deposits | GERENTE | Conta destino, valor e justificativa; Idempotency-Key |
-| POST /admin/transfers/{id}/reversal | GERENTE | Motivo e Idempotency-Key; estorno integral único |
+| POST /admin/deposits/{id}/reversal | GERENTE | Motivo e Idempotency-Key; estorno integral único |
 
 Exemplos: transferência `{"destinationKey":"550e8400-e29b-41d4-a716-446655440000","amount":"25.00","description":"Teste"}`; resposta contém `id`, `status`, `amount`, `createdAt`, `sourceAccountId`, `destinationAccountId`. 400 para dados inválidos, 401 não autenticado, 403 sem permissão, 404 recurso não visível/inexistente, 409 chave conflitante/estado incompatível, 422 saldo ou limite insuficiente. Definir mensagem de retry e 5xx transacionais na implementação, preservando o resultado idempotente após commit.
 
