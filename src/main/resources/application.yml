@@ -5,6 +5,9 @@ spring:
     password: ${DB_PASSWORD:fintech_local}
   flyway:
     enabled: true
+  mvc:
+    problemdetails:
+      enabled: true
   sql:
     init:
       mode: never

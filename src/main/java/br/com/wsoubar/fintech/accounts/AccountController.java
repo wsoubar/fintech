@@ -41,5 +41,20 @@ public class AccountController {
         return accounts.getFirst();
     }
 
+    @GetMapping("/{id}")
+    public Account byId(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
+        UUID subject = UUID.fromString(jwt.getSubject());
+        String role = jwt.getClaimAsString("role");
+        var accounts = jdbc.query("select id,status,owner_id from customer_accounts where id=?",
+            (rs,n) -> new AccountOwner(UUID.fromString(rs.getString(1)), rs.getString(2),
+                UUID.fromString(rs.getString(3))), id);
+        if (accounts.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Conta não encontrada");
+        var account = accounts.getFirst();
+        if ("CLIENTE".equals(role) && !account.owner().equals(subject))
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Conta não encontrada");
+        return new Account(account.id(), account.status());
+    }
+
+    private record AccountOwner(UUID id, String status, UUID owner) {}
     public record Account(UUID id, String status) {}
 }

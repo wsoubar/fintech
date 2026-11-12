@@ -8,10 +8,9 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
-import org.springframework.security.config.Customizer;
+import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
@@ -49,8 +48,21 @@ public class SecurityConfig {
                 .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                 .requestMatchers("/actuator/health", "/actuator/info").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login", "/api/v1/auth/refresh").permitAll()
-                .requestMatchers("/api/v1/accounts/**").hasRole("CLIENTE")
-                .anyRequest().authenticated())
+                .requestMatchers(HttpMethod.POST, "/api/v1/accounts").hasRole("CLIENTE")
+                .requestMatchers(HttpMethod.GET, "/api/v1/accounts/me").hasRole("CLIENTE")
+                .requestMatchers(HttpMethod.GET, "/api/v1/accounts/*").hasAnyRole("CLIENTE", "GERENTE", "AUDITOR")
+                .anyRequest().denyAll())
+            .exceptionHandling(errors -> errors
+                .authenticationEntryPoint((req, res, ex) -> {
+                    res.setStatus(401);
+                    res.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
+                    res.getWriter().write("{\\"title\\":\\"Não autenticado\\",\\"status\\":401}");
+                })
+                .accessDeniedHandler((req, res, ex) -> {
+                    res.setStatus(403);
+                    res.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
+                    res.getWriter().write("{\\"title\\":\\"Acesso negado\\",\\"status\\":403}");
+                }))
             .oauth2ResourceServer(oauth -> oauth.jwt(jwt -> jwt.jwtAuthenticationConverter(converter)))
             .build();
     }
