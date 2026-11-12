@@ -12,4 +12,20 @@ A senha padrão do Compose é apenas para desenvolvimento local; defina `DB_PASS
 
 Um GERENTE pode criar depósitos fictícios em `POST /api/v1/admin/simulated-deposits` com `Idempotency-Key` UUID, `accountId`, `amount` (string decimal) e `reason`. Estorno integral: `POST /api/v1/admin/deposits/{id}/reversal`, com a mesma chave no cabeçalho e `reason` no corpo. O cliente consulta `GET /api/v1/accounts/me/balance` e `GET /api/v1/accounts/me/statement?page=0&size=20`; o titular ou papéis autorizados consultam `GET /api/v1/operations/{id}`.
 
-Todo depósito e estorno gera débito e crédito de igual valor. Uma migration rejeita no commit operações incompletas, desbalanceadas ou com contrapartida incorreta. O extrato usa os lançamentos contábeis como fonte de verdade. Transferências entre clientes entram na fase 3.
+Todo depósito e estorno gera débito e crédito de igual valor. Uma migration rejeita no commit operações incompletas, desbalanceadas ou com contrapartida incorreta. O extrato usa os lançamentos contábeis como fonte de verdade. Transferências entre clientes estão implementadas na fase 3.
+
+## Fase 3 — Pix interno
+
+Crie a chave aleatória da própria conta com `POST /api/v1/pix-keys` e liste-a em `GET /api/v1/pix-keys/me`. Uma conta tem uma chave ativa; repetir a criação devolve a mesma chave. Resolva o destinatário em `GET /api/v1/pix-keys/{key}`.
+
+Transfira com `POST /api/v1/transfers`, cabeçalho `Idempotency-Key` UUID e corpo:
+
+```json
+{"destinationKey":"550e8400-e29b-41d4-a716-446655440000","amount":"25.00","description":"Teste"}
+```
+
+A origem vem do usuário autenticado. Em `GET /api/v1/transfers/{id}`, origem e destino consultam o mesmo comprovante; terceiros recebem 404. O extrato de cada cliente mostra seu débito ou crédito.
+
+Limites iniciais: 1.000 BRL por transferência e 5.000 BRL por dia no fuso America/Sao_Paulo. Saldo e limites são verificados após bloquear ambas as contas em ordem global. A mesma chave com payload equivalente recupera a operação original; payload diferente recebe 409. Rejeições antes do commit não consomem a chave.
+
+[Decisões, contratos e testes da fase 3](docs/fase-3-transferencias.md).

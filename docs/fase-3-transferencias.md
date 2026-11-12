@@ -66,4 +66,4 @@ A suíte TransferIntegrationTest usa HTTP real e PostgreSQL via Testcontainers. 
 - SQLStates recuperáveis injetados pelo banco: nova transação, um único efeito e limite de três tentativas. Esses testes verificam o tratamento dos códigos; não simulam um deadlock real do PostgreSQL.
 - Reconciliação após cada caso: duas partidas por operação, totais iguais ao valor e ausência de saldo negativo de clientes.
 
-Resultado final e execução de CI devem constar no quadro de acompanhamento do plano.
+Validação em 12/11/2026: [CI 43249706535](https://github.com/wsoubar/fintech/actions/runs/43249706535) aprovada na primeira execução. Foram 25 testes, sem falhas, erros ou testes ignorados: 20 casos de transferências, quatro de identidade/ledger e um de inicialização. Build da imagem e smoke test da API com PostgreSQL pelo Compose também aprovados.
