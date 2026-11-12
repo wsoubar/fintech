@@ -68,5 +68,21 @@ class IdentityIntegrationTest {
             json.writeValueAsString(Map.of("refreshToken", refresh)), null).status()).isEqualTo(401);
         assertThat(request("POST", "/api/v1/auth/refresh",
             json.writeValueAsString(Map.of("refreshToken", next)), null).status()).isEqualTo(401);
+        String other = UUID.randomUUID() + "@example.test";
+        assertThat(request("POST", "/api/v1/auth/register",
+            json.writeValueAsString(Map.of("login", other, "password", "another-password-123")), null).status()).isEqualTo(201);
+        var otherLogin = request("POST", "/api/v1/auth/login",
+            json.writeValueAsString(Map.of("login", other, "password", "another-password-123")), null);
+        String otherAccess = json.readTree(otherLogin.body()).get("accessToken").asText();
+        assertThat(request("GET", "/api/v1/accounts/me", null, otherAccess).status()).isEqualTo(404);
+        var otherAccount = request("POST", "/api/v1/accounts", "{}", otherAccess);
+        assertThat(otherAccount.status()).isEqualTo(201);
+        assertThat(json.readTree(otherAccount.body()).get("id").asText())
+            .isNotEqualTo(json.readTree(request("GET", "/api/v1/accounts/me", null, access).body()).get("id").asText());
+        String otherRefresh = json.readTree(otherLogin.body()).get("refreshToken").asText();
+        assertThat(request("POST", "/api/v1/auth/logout",
+            json.writeValueAsString(Map.of("refreshToken", otherRefresh)), otherAccess).status()).isEqualTo(204);
+        assertThat(request("POST", "/api/v1/auth/refresh",
+            json.writeValueAsString(Map.of("refreshToken", otherRefresh)), null).status()).isEqualTo(401);
     }
 }
