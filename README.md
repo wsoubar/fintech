@@ -8,6 +8,22 @@ Requer Java 25, Maven e Docker. Configure `APP_JWT_SECRET_BASE64` com uma chave 
 
 A senha padrão do Compose é apenas para desenvolvimento local; defina `DB_PASSWORD` fora desse ambiente. Cadastro de clientes, login com JWT de 10 minutos, refresh token rotativo (7 dias), logout e abertura/consulta da própria conta estão implementados. A fase 1 foi concluída e validada na CI. Gerente e auditor podem consultar contas por ID; somente cliente abre conta e consulta sua própria conta. Usuários públicos são cadastrados exclusivamente como CLIENTE. O provisionamento de GERENTE e AUDITOR está descrito no [guia da fase 4](docs/fase-4-limites-seguranca-entrega.md). O logout revoga o refresh token; o access token emitido continua válido até expirar.
 
+### Parar e iniciar novamente
+
+Na raiz do projeto, com as mesmas variáveis de ambiente configuradas, pare todos os serviços sem remover containers ou volumes:
+
+```sh
+docker compose stop
+```
+
+Para iniciar novamente os containers existentes:
+
+```sh
+docker compose start
+```
+
+Os dados de contas, saldos e configurações são preservados. Após iniciar, acesse http://localhost:8088. Se alterou o código e precisa reconstruir as imagens, use `docker compose up -d --build`.
+
 ## Fase 2 — dinheiro fictício
 
 Um GERENTE pode criar depósitos fictícios em `POST /api/v1/admin/simulated-deposits` com `Idempotency-Key` UUID, `accountId`, `amount` (string decimal) e `reason`. Estorno integral: `POST /api/v1/admin/deposits/{id}/reversal`, com a mesma chave no cabeçalho e `reason` no corpo. O cliente consulta `GET /api/v1/accounts/me/balance` e `GET /api/v1/accounts/me/statement?page=0&size=20`; o titular ou papéis autorizados consultam `GET /api/v1/operations/{id}`.

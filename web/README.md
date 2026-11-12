@@ -66,6 +66,22 @@ docker compose up -d --build
 
 Abra http://localhost:8088. O serviço `web` constrói `dist/web/browser` e usa Nginx: `/api/` é encaminhado para `app:8080`, e rotas como `/pix` recebem `index.html` como fallback. O frontend e a API usam a mesma origem; nenhum segredo entra no bundle. A API continua disponível em `localhost:8080`. `ng serve` serve apenas ao desenvolvimento. Hospedagem externa e TLS dependem do ambiente escolhido e não foram configurados.
 
+### Parar e iniciar novamente
+
+Na raiz do projeto, com as mesmas variáveis de ambiente configuradas, pare todos os serviços sem remover containers ou volumes:
+
+```sh
+docker compose stop
+```
+
+Para iniciar novamente os containers existentes:
+
+```sh
+docker compose start
+```
+
+Os dados de contas, saldos e configurações são preservados. Após iniciar, acesse http://localhost:8088. Se alterou o código e precisa reconstruir as imagens, use `docker compose up -d --build`.
+
 ## Extrato e Pix interno
 
 O extrato não oferece filtros globais de período nem total de páginas na API. Os filtros visíveis atuam somente na página carregada. Os comprovantes exibem os dados da operação disponíveis no backend.
