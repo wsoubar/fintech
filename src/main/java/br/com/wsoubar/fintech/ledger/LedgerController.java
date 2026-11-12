@@ -63,11 +63,16 @@ public class LedgerController {
 
     @GetMapping("/operations/{id}")
     public LedgerService.Receipt receipt(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
-        var rows = jdbc.query("select account_id from ledger_operations where id=?",
-            (rs,n) -> (UUID)rs.getObject(1),id);
-        if (rows.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Operação não encontrada");
+        UUID actor = UUID.fromString(jwt.getSubject());
         String role = jwt.getClaimAsString("role");
-        if ("CLIENTE".equals(role) && !rows.getFirst().equals(myAccount(UUID.fromString(jwt.getSubject()))))
+        boolean privileged = "GERENTE".equals(role) || "AUDITOR".equals(role);
+        Integer visible = jdbc.queryForObject("""
+            select count(*) from ledger_operations o
+            join customer_accounts a on a.id=o.account_id
+            left join customer_accounts b on b.id=o.destination_account_id
+            where o.id=? and (? or a.owner_id=? or b.owner_id=?)
+            """, Integer.class,id,privileged,actor,actor);
+        if (visible==null || visible==0)
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Operação não encontrada");
         return ledger.receipt(id);
     }

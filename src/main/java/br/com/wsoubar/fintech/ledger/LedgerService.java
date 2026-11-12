@@ -17,10 +17,13 @@ import org.springframework.web.server.ResponseStatusException;
 public class LedgerService {
     private static final UUID CLEARING = UUID.fromString("00000000-0000-0000-0000-000000000001");
     private final JdbcTemplate jdbc;
-    public LedgerService(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    private final FinancialIdempotency idempotency;
+    public LedgerService(JdbcTemplate jdbc, FinancialIdempotency idempotency) {
+        this.jdbc = jdbc; this.idempotency = idempotency;
+    }
 
     public record Receipt(UUID id, String kind, UUID accountId, String amount,
-                          UUID reversalOf, Instant createdAt) {}
+                          UUID reversalOf, Instant createdAt, UUID destinationAccountId) {}
 
     @Transactional
     public Receipt deposit(UUID actor, UUID accountId, Money money, String reason, UUID key) {
@@ -28,15 +31,15 @@ public class LedgerService {
         if (normalized.isEmpty() || normalized.length() > 500)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Justificativa inválida");
         String digest = hash(accountId + "|" + money.amount() + "|" + normalized);
-        Receipt replay = reserveOrReplay(actor, "DEPOSIT", key, digest);
-        if (replay != null) return replay;
+        UUID replay = idempotency.reserveOrReplay(actor, "DEPOSIT", key, digest);
+        if (replay != null) return receipt(replay);
         UUID ledger = activeLedger(accountId);
         UUID op = UUID.randomUUID();
         jdbc.update("insert into ledger_operations(id,kind,account_id,actor_id,amount,reason) values (?,'DEPOSIT',?,?,?,?)",
             op, accountId, actor, money.amount(), normalized);
         posting(op, CLEARING, "DEBIT", money.amount());
         posting(op, ledger, "CREDIT", money.amount());
-        complete(actor, "DEPOSIT", key, op);
+        idempotency.complete(actor, "DEPOSIT", key, op);
         return receipt(op);
     }
 
@@ -46,8 +49,8 @@ public class LedgerService {
         if (normalized.isEmpty() || normalized.length() > 500)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Justificativa inválida");
         String digest = hash(originalId + "|" + normalized);
-        Receipt replay = reserveOrReplay(actor, "REVERSAL", key, digest);
-        if (replay != null) return replay;
+        UUID replay = idempotency.reserveOrReplay(actor, "REVERSAL", key, digest);
+        if (replay != null) return receipt(replay);
         var originals = jdbc.query("select account_id,amount from ledger_operations where id=? and kind='DEPOSIT'",
             (rs,n) -> new Original((UUID)rs.getObject(1),rs.getBigDecimal(2)),originalId);
         if (originals.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Depósito não encontrado");
@@ -68,27 +71,11 @@ public class LedgerService {
         }
         posting(op, ledger, "DEBIT", original.amount());
         posting(op, CLEARING, "CREDIT", original.amount());
-        complete(actor, "REVERSAL", key, op);
+        idempotency.complete(actor, "REVERSAL", key, op);
         return receipt(op);
     }
 
     private record Original(UUID accountId, BigDecimal amount) {}
-
-    private Receipt reserveOrReplay(UUID actor, String kind, UUID key, String digest) {
-        if (key == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Idempotency-Key obrigatória");
-        int inserted = jdbc.update("insert into financial_idempotency(actor_id,kind,request_key,payload_hash) values (?,?,?,?) on conflict do nothing",
-            actor, kind, key, digest);
-        if (inserted == 1) return null;
-        var rows = jdbc.query("select payload_hash,operation_id from financial_idempotency where actor_id=? and kind=? and request_key=?",
-            (rs,n) -> new Replay(rs.getString(1), (UUID)rs.getObject(2)),actor,kind,key);
-        if (rows.isEmpty()) throw new IllegalStateException("Idempotency result unavailable");
-        Replay row = rows.getFirst();
-        if (!row.digest().equals(digest))
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Chave usada com dados diferentes");
-        if (row.operationId() == null) throw new IllegalStateException("Incomplete idempotency result");
-        return receipt(row.operationId());
-    }
-    private record Replay(String digest, UUID operationId) {}
 
     private UUID activeLedger(UUID id) {
         var rows = jdbc.query("select ledger_account_id from customer_accounts where id=? and status='ACTIVE' for update",
@@ -101,18 +88,14 @@ public class LedgerService {
         jdbc.update("insert into ledger_postings(id,operation_id,ledger_account_id,side,amount) values (?,?,?,?,?)",
             UUID.randomUUID(), op, ledger, side, amount);
     }
-    private void complete(UUID actor, String kind, UUID key, UUID op) {
-        jdbc.update("update financial_idempotency set operation_id=? where actor_id=? and kind=? and request_key=?",
-            op, actor, kind, key);
-    }
     public BigDecimal balance(UUID ledger) {
         return jdbc.queryForObject("select coalesce(sum(case when side='CREDIT' then amount else -amount end),0) from ledger_postings where ledger_account_id=?",
             BigDecimal.class, ledger).setScale(2);
     }
     public Receipt receipt(UUID id) {
-        return jdbc.queryForObject("select id,kind,account_id,amount,reversal_of,created_at from ledger_operations where id=?",
+        return jdbc.queryForObject("select id,kind,account_id,amount,reversal_of,created_at,destination_account_id from ledger_operations where id=?",
             (rs,n) -> new Receipt((UUID)rs.getObject(1),rs.getString(2),(UUID)rs.getObject(3),
-                rs.getBigDecimal(4).toPlainString(),(UUID)rs.getObject(5),rs.getTimestamp(6).toInstant()), id);
+                rs.getBigDecimal(4).toPlainString(),(UUID)rs.getObject(5),rs.getTimestamp(6).toInstant(),(UUID)rs.getObject(7)), id);
     }
     private static String hash(String value) {
         try {

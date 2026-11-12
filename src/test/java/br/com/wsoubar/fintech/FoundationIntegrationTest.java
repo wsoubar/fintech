@@ -26,12 +26,15 @@ class FoundationIntegrationTest {
     }
 
     @Autowired JdbcTemplate jdbc;
+    @Autowired org.flywaydb.core.Flyway flyway;
 
     @Test
     void flywayCreatesConstrainedFoundation() {
         Integer migrations = jdbc.queryForObject(
                 "select count(*) from flyway_schema_history where success = true", Integer.class);
-        assertThat(migrations).isEqualTo(5);
+        assertThat(migrations).isPositive();
+        assertThat(flyway.info().pending()).isEmpty();
+        flyway.validate();
         Integer tables = jdbc.queryForObject(
                 "select count(*) from information_schema.tables where table_schema = 'public' and table_name in ('app_users','customer_accounts','ledger_accounts','refresh_tokens')",
                 Integer.class);
