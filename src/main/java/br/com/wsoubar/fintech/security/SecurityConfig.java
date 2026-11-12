@@ -56,12 +56,12 @@ public class SecurityConfig {
                 .authenticationEntryPoint((req, res, ex) -> {
                     res.setStatus(401);
                     res.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
-                    res.getWriter().write("{\\"title\\":\\"Não autenticado\\",\\"status\\":401}");
+                    res.getWriter().write("{\"title\":\"Não autenticado\",\"status\":401}");
                 })
                 .accessDeniedHandler((req, res, ex) -> {
                     res.setStatus(403);
                     res.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
-                    res.getWriter().write("{\\"title\\":\\"Acesso negado\\",\\"status\\":403}");
+                    res.getWriter().write("{\"title\":\"Acesso negado\",\"status\":403}");
                 }))
             .oauth2ResourceServer(oauth -> oauth.jwt(jwt -> jwt.jwtAuthenticationConverter(converter)))
             .build();
