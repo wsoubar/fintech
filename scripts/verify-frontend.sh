@@ -19,5 +19,7 @@ for ((i=0; i<90; i++)); do
   sleep 2
 done
 if [[ "$ready" != 1 ]]; then docker compose logs app; exit 1; fi
-cd web
-FINTECH_E2E_REAL=1 FINTECH_WEB_URL=http://127.0.0.1:18000 npm run test:e2e:real -- --workers=1
+(
+  cd web
+  FINTECH_E2E_REAL=1 FINTECH_WEB_URL=http://127.0.0.1:18000 npm run test:e2e:real -- --workers=1
+)
