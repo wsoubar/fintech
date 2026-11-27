@@ -1,0 +1,67 @@
+{
+  "schemaVersion": 1,
+  "ok": false,
+  "command": "finalize",
+  "status": "skipped",
+  "type": "architecture",
+  "quality": "showcase",
+  "specification": {
+    "path": "/home/wagner/code/fintech/.archify/architecture-fintech-20261127-170644/candidate.json",
+    "sha256": "fad39d1bb889d2e2f97f37ce20ecebb75c53b8707442c755a2e1b9c333300c9b",
+    "bytes": 5775
+  },
+  "artifact": {
+    "path": "/home/wagner/code/fintech/.archify/architecture-fintech-20261127-170644/fintech.html",
+    "sha256": "15a149568843aafb305fa155088a0b413fbb580054043a5da844f619f7c88421",
+    "bytes": 949749
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "skipped"
+  },
+  "failedStage": "browser-check",
+  "diagnostics": [
+    {
+      "code": "viewer/chrome-unavailable",
+      "severity": "warning",
+      "message": "No supported browser found. Install Chrome/Chromium (or Microsoft Edge), or set ARCHIFY_CHROME to its executable path.",
+      "subject": {
+        "artifact": "/home/wagner/code/fintech/.archify/architecture-fintech-20261127-170644/fintech.html"
+      },
+      "evidence": {
+        "executable": null
+      },
+      "supportedFixes": [
+        "set ARCHIFY_CHROME to a Chrome/Chromium executable (or Microsoft Edge) and rerun browser-check"
+      ]
+    }
+  ],
+  "diagnosticSummary": {
+    "total": 1,
+    "shown": 1,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "/home/wagner/code/fintech/.archify/architecture-fintech-20261127-170644/fintech.finalize.json",
+    "summaryReceipt": "/home/wagner/code/fintech/.archify/architecture-fintech-20261127-170644/fintech.finalize-summary.json",
+    "browserCheckReceipt": "/home/wagner/code/fintech/.archify/architecture-fintech-20261127-170644/fintech.browser-check.json"
+  },
+  "update": {
+    "status": "current",
+    "installedVersion": "3.3.2",
+    "availableVersion": "3.3.2",
+    "releaseNotes": null,
+    "checkedAt": "2026-11-27T20:06:55.738Z",
+    "source": "network",
+    "noticeRequired": false,
+    "noticeText": null
+  },
+  "visualReview": "not-requested",
+  "durationMs": 1334,
+  "browserCheck": {
+    "requested": true,
+    "ran": false
+  }
+}

@@ -1,0 +1,413 @@
+{
+  "schemaVersion": 1,
+  "ok": false,
+  "command": "finalize",
+  "status": "skipped",
+  "type": "architecture",
+  "quality": "showcase",
+  "startedAt": "2026-11-27T20:06:55.601Z",
+  "specification": {
+    "path": "/home/wagner/code/fintech/.archify/architecture-fintech-20261127-170644/candidate.json",
+    "sha256": "fad39d1bb889d2e2f97f37ce20ecebb75c53b8707442c755a2e1b9c333300c9b",
+    "bytes": 5775
+  },
+  "artifact": {
+    "path": "/home/wagner/code/fintech/.archify/architecture-fintech-20261127-170644/fintech.html",
+    "sha256": "15a149568843aafb305fa155088a0b413fbb580054043a5da844f619f7c88421",
+    "bytes": 949749
+  },
+  "stages": {
+    "validate": {
+      "status": "pass",
+      "exitCode": 0,
+      "durationMs": null,
+      "execution": "embedded-in-deliver",
+      "command": [
+        "/home/wagner/.nvm/versions/node/v26.13.1/bin/node",
+        "/home/wagner/code/fintech/.agents/skills/archify/bin/archify.mjs",
+        "deliver",
+        "architecture",
+        "/home/wagner/code/fintech/.archify/architecture-fintech-20261127-170644/candidate.json",
+        "/home/wagner/code/fintech/.archify/architecture-fintech-20261127-170644/fintech.html",
+        "--quality",
+        "showcase",
+        "--repo-root",
+        "/home/wagner/code/fintech",
+        "--json"
+      ],
+      "receipt": {
+        "schemaVersion": 1,
+        "ok": true,
+        "command": "validate",
+        "specification": {
+          "sha256": "fad39d1bb889d2e2f97f37ce20ecebb75c53b8707442c755a2e1b9c333300c9b",
+          "bytes": 5775
+        },
+        "validation": {
+          "checksPassed": 9,
+          "checkCount": 9,
+          "compositionProfile": "showcase",
+          "compositionStatus": "pass",
+          "errors": 0,
+          "warnings": 0
+        }
+      }
+    },
+    "deliver": {
+      "status": "pass",
+      "exitCode": 0,
+      "durationMs": 1003,
+      "command": [
+        "/home/wagner/.nvm/versions/node/v26.13.1/bin/node",
+        "/home/wagner/code/fintech/.agents/skills/archify/bin/archify.mjs",
+        "deliver",
+        "architecture",
+        "/home/wagner/code/fintech/.archify/architecture-fintech-20261127-170644/candidate.json",
+        "/home/wagner/code/fintech/.archify/architecture-fintech-20261127-170644/fintech.html",
+        "--quality",
+        "showcase",
+        "--repo-root",
+        "/home/wagner/code/fintech",
+        "--json"
+      ],
+      "receipt": {
+        "schemaVersion": 1,
+        "receiptId": "19339d60-b663-49cf-91af-0b5becbbcc5b",
+        "ok": true,
+        "command": "deliver",
+        "type": "architecture",
+        "input": "/home/wagner/code/fintech/.archify/architecture-fintech-20261127-170644/candidate.json",
+        "output": "/home/wagner/code/fintech/.archify/architecture-fintech-20261127-170644/fintech.html",
+        "specification": {
+          "sha256": "fad39d1bb889d2e2f97f37ce20ecebb75c53b8707442c755a2e1b9c333300c9b",
+          "bytes": 5775
+        },
+        "artifact": {
+          "sha256": "15a149568843aafb305fa155088a0b413fbb580054043a5da844f619f7c88421",
+          "bytes": 949749
+        },
+        "validation": {
+          "checksPassed": 9,
+          "checkCount": 9,
+          "compositionProfile": "showcase",
+          "compositionStatus": "pass",
+          "errors": 0,
+          "warnings": 0
+        },
+        "evidence": {
+          "verified": true,
+          "repository": "git@github.com:wsoubar/fintech",
+          "revision": "fdbdb678cedde66414a0d50691e6680a5a003c53",
+          "references": 18,
+          "linkMode": "local-only"
+        },
+        "diagnostics": [
+          {
+            "code": "i18n/locale-fallback",
+            "severity": "warning",
+            "message": "meta.locale \"pt\" has no bundled catalog and no usable meta.translations; the Viewer chrome and <html lang> fall back to English.",
+            "subject": {
+              "diagramType": "architecture",
+              "path": "/meta/locale"
+            },
+            "evidence": {
+              "locale": "pt",
+              "bundledLocales": [
+                "en",
+                "zh-CN",
+                "zh-TW",
+                "es",
+                "ko",
+                "ar",
+                "ru"
+              ]
+            },
+            "supportedFixes": [
+              "Supply meta.translations for this locale.",
+              "Use a bundled locale: en, zh-CN, zh-TW, es, ko, ar, ru."
+            ]
+          }
+        ],
+        "update": {
+          "status": "unavailable",
+          "installedVersion": null,
+          "availableVersion": null,
+          "releaseNotes": null,
+          "checkedAt": null,
+          "source": null,
+          "noticeRequired": false,
+          "noticeText": null,
+          "reason": "disabled"
+        }
+      },
+      "stderr": "archify: meta.locale \"pt\" has no bundled catalog and no usable meta.translations; the Viewer chrome and <html lang> fall back to English."
+    },
+    "check": {
+      "status": "pass",
+      "exitCode": 0,
+      "durationMs": 173,
+      "command": [
+        "/home/wagner/.nvm/versions/node/v26.13.1/bin/node",
+        "/home/wagner/code/fintech/.agents/skills/archify/bin/archify.mjs",
+        "check",
+        "/home/wagner/code/fintech/.archify/architecture-fintech-20261127-170644/fintech.html",
+        "--require-provenance"
+      ],
+      "receipt": {
+        "ok": true,
+        "file": "/home/wagner/code/fintech/.archify/architecture-fintech-20261127-170644/fintech.html",
+        "artifact": {
+          "sha256": "15a149568843aafb305fa155088a0b413fbb580054043a5da844f619f7c88421",
+          "bytes": 949749
+        },
+        "checks": [
+          {
+            "name": "single_svg",
+            "ok": true,
+            "details": [
+              "found 1 <svg> block(s)"
+            ]
+          },
+          {
+            "name": "finite_svg",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "orthogonal_arrows",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "label_route_clearance",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "relationship_crossings",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "relationship_corridors",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "container_border_runs",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "route_rhythm",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "legend_clearance",
+            "ok": true,
+            "details": []
+          }
+        ],
+        "composition": {
+          "schemaVersion": 1,
+          "profile": "showcase",
+          "status": "pass",
+          "summary": {
+            "errors": 0,
+            "warnings": 0
+          },
+          "metrics": {
+            "properCrossings": 0,
+            "resolvedCrossovers": 0,
+            "ambiguousCorridors": 0,
+            "arrowheadCollisions": 0,
+            "containerBorderRuns": 0,
+            "labelRouteClearanceIssues": 0,
+            "labelCanvasOverflowIssues": 0,
+            "minLabelRouteClearance": 49.6,
+            "desktopReadabilityIssues": 0,
+            "viewportHeightIssues": 0,
+            "minProjectedNodeTextPx": 7.5,
+            "maxBends": 1,
+            "routesOverSuggestedBends": 0,
+            "maxStretch": 1,
+            "routesOverSuggestedStretch": 0,
+            "minSegmentPx": 96.5,
+            "minInteriorSegmentPx": null,
+            "shortSegmentCount": 0,
+            "shortEndpointSegmentCount": 0,
+            "shortInteriorSegmentCount": 0,
+            "microSegmentCount": 0
+          },
+          "suggestedLimits": {
+            "bendsPerRelationship": 2,
+            "stretch": 1.35,
+            "segmentPx": 16,
+            "microSegmentPx": 8
+          },
+          "routeReview": {
+            "crossings": [],
+            "detours": []
+          },
+          "leadingSpace": {
+            "measured": true,
+            "emptyTopPx": 48,
+            "emptyTopRatio": 0.098,
+            "occupiedTop": 48,
+            "viewBoxTop": 0,
+            "canvasHeight": 488,
+            "typicalNodeHeight": 60,
+            "reviewSuggested": false
+          },
+          "desktopReadability": {
+            "budgetBasis": "recognized-declared-wide",
+            "readerContract": "declared-wide-v1",
+            "availableDiagramWidth": 1045.3125,
+            "actualBudgetPx": 1045.3125,
+            "actualReaderWidth": 1075.3125,
+            "desiredReaderWidth": 1075.3125,
+            "viewportCap": 1376,
+            "limit": "source-size",
+            "requestedTargetPx": 7.5,
+            "requestedTargetMet": true,
+            "hardFloorPx": 6,
+            "hardFloorMet": true,
+            "minimumOwner": {
+              "kind": "edge",
+              "id": "prom-api",
+              "from": "prom",
+              "to": "api"
+            },
+            "minimumSourceTextPx": 8,
+            "minimumProjectedTextPx": 7.5,
+            "semanticTextCount": 23
+          },
+          "issues": []
+        },
+        "provenance": "current",
+        "deliveryReceiptId": "19339d60-b663-49cf-91af-0b5becbbcc5b"
+      }
+    },
+    "browser-check": {
+      "status": "skipped",
+      "exitCode": 2,
+      "durationMs": 34,
+      "command": [
+        "/home/wagner/.nvm/versions/node/v26.13.1/bin/node",
+        "/home/wagner/code/fintech/.agents/skills/archify/bin/archify.mjs",
+        "browser-check",
+        "/home/wagner/code/fintech/.archify/architecture-fintech-20261127-170644/fintech.html",
+        "--json",
+        "--require-provenance"
+      ],
+      "execution": "in-process",
+      "receipt": {
+        "schemaVersion": 1,
+        "ok": false,
+        "command": "browser-check",
+        "evidenceKind": "automated-browser",
+        "status": "skipped",
+        "visualReview": "not-requested",
+        "provenance": "current",
+        "deliveryReceiptId": "19339d60-b663-49cf-91af-0b5becbbcc5b",
+        "artifact": {
+          "path": "/home/wagner/code/fintech/.archify/architecture-fintech-20261127-170644/fintech.html",
+          "sha256": "15a149568843aafb305fa155088a0b413fbb580054043a5da844f619f7c88421",
+          "bytes": 949749
+        },
+        "state": {
+          "detail": "read",
+          "motion": "still"
+        },
+        "chrome": {
+          "status": "unavailable",
+          "executable": null
+        },
+        "diagnostics": [
+          {
+            "code": "viewer/chrome-unavailable",
+            "severity": "warning",
+            "message": "No supported browser found. Install Chrome/Chromium (or Microsoft Edge), or set ARCHIFY_CHROME to its executable path.",
+            "subject": {
+              "artifact": "/home/wagner/code/fintech/.archify/architecture-fintech-20261127-170644/fintech.html"
+            },
+            "evidence": {
+              "executable": null
+            },
+            "supportedFixes": [
+              "set ARCHIFY_CHROME to a Chrome/Chromium executable (or Microsoft Edge) and rerun browser-check"
+            ]
+          }
+        ],
+        "containment": {
+          "status": "skipped",
+          "policy": "fit-or-reader-declared-readable-vertical-scroll",
+          "viewports": []
+        },
+        "themeStates": {
+          "status": "skipped",
+          "viewports": []
+        },
+        "readability": {
+          "status": "skipped",
+          "minimumProjectedNodeTextPx": 6,
+          "viewports": []
+        },
+        "viewerChrome": {
+          "status": "skipped",
+          "viewports": []
+        },
+        "captures": {
+          "status": "not-requested",
+          "screenshots": [],
+          "contactSheet": null
+        },
+        "sidecars": {
+          "receipt": "fintech.browser-check.json",
+          "files": []
+        },
+        "error": "No supported browser found. Install Chrome/Chromium (or Microsoft Edge), or set ARCHIFY_CHROME to its executable path."
+      }
+    }
+  },
+  "browserCheck": {
+    "requested": true,
+    "ran": false
+  },
+  "diagnostics": [
+    {
+      "code": "viewer/chrome-unavailable",
+      "severity": "warning",
+      "message": "No supported browser found. Install Chrome/Chromium (or Microsoft Edge), or set ARCHIFY_CHROME to its executable path.",
+      "subject": {
+        "artifact": "/home/wagner/code/fintech/.archify/architecture-fintech-20261127-170644/fintech.html"
+      },
+      "evidence": {
+        "executable": null
+      },
+      "supportedFixes": [
+        "set ARCHIFY_CHROME to a Chrome/Chromium executable (or Microsoft Edge) and rerun browser-check"
+      ]
+    }
+  ],
+  "evidence": {
+    "receipt": "/home/wagner/code/fintech/.archify/architecture-fintech-20261127-170644/fintech.finalize.json",
+    "summaryReceipt": "/home/wagner/code/fintech/.archify/architecture-fintech-20261127-170644/fintech.finalize-summary.json",
+    "browserCheckReceipt": "/home/wagner/code/fintech/.archify/architecture-fintech-20261127-170644/fintech.browser-check.json"
+  },
+  "visualReview": "not-requested",
+  "failedStage": "browser-check",
+  "finishedAt": "2026-11-27T20:06:56.935Z",
+  "durationMs": 1334,
+  "update": {
+    "status": "current",
+    "installedVersion": "3.3.2",
+    "availableVersion": "3.3.2",
+    "releaseNotes": null,
+    "checkedAt": "2026-11-27T20:06:55.738Z",
+    "source": "network",
+    "noticeRequired": false,
+    "noticeText": null
+  }
+}

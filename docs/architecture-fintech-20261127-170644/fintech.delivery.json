@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "12c3cb3f-4eaf-4965-9594-efd91c9d2fae",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "/home/wagner/code/fintech/.archify/architecture-fintech-20261127-170644/candidate.json",
+  "output": "/home/wagner/code/fintech/.archify/architecture-fintech-20261127-170644/fintech.html",
+  "specification": {
+    "sha256": "fad39d1bb889d2e2f97f37ce20ecebb75c53b8707442c755a2e1b9c333300c9b",
+    "bytes": 5775
+  },
+  "artifact": {
+    "sha256": "15a149568843aafb305fa155088a0b413fbb580054043a5da844f619f7c88421",
+    "bytes": 949749
+  }
+}
